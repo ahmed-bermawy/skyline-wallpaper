@@ -324,9 +324,10 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
     nxt = next_prayer(now, lat, lon)
     f_n, f_t, f_s = font(int(H * 0.021), True), font(int(H * 0.018)), font(int(H * 0.015))
     span = max(1, (ss - sr).total_seconds()) if sr and ss else 1
+    dip = math.asin((H * 0.96 - horizon) / ry)          # lowest point of the path that leaves room for its label
     for name, t in PR:
         if not t or not sr: continue
-        a = math.pi * (t - sr).total_seconds() / span
+        a = min(max(math.pi * (t - sr).total_seconds() / span, -dip), math.pi + dip)
         px, py = cx - rx * math.cos(a), horizon - ry * math.sin(a)
         is_next = nxt and nxt[0] == name
         r = 9 if is_next else 6
