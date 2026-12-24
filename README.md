@@ -25,7 +25,7 @@ Once installed it makes no network requests.
 
 | | Each with its own landmarks |
 |---|---|
-| Egypt | Cairo, Giza, Alexandria, Tanta |
+| Egypt | Cairo, Giza, Alexandria, Tanta, Mansoura, Port Said, Luxor, Aswan |
 | Arabian Peninsula | Mecca, Medina, Riyadh, Kuwait City, Manama, Doha, Abu Dhabi, Dubai, Muscat, Sanaa |
 | Levant and Iraq | Jerusalem, Amman, Beirut, Damascus, Baghdad |
 | Türkiye and Iran | Istanbul, Tehran |
