@@ -5,7 +5,7 @@ Draws the real sky for your city (sun, moon phase, stars, twilight colours) once
 minute and sets it as the desktop wallpaper. Also shows sun and prayer times.
 Python + Pillow only, no network, no tracking.
 """
-import argparse, functools, importlib, json, math, os, random, subprocess, sys, time
+import argparse, difflib, functools, importlib, json, math, os, random, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -364,12 +364,21 @@ def load_cities():
     files = sorted((Path(__file__).resolve().parent / "cities").glob("[a-z]*.py"))
     return {f.stem.replace("_", "-"): importlib.import_module(f"cities.{f.stem}") for f in files}
 
-def find_city(name):
-    cities = load_cities()
+def match_city(name):
+    """(key, module), or None if no city has that name."""
     key = "-".join(name.lower().replace("_", " ").replace("-", " ").split())
-    for k, c in cities.items():
+    for k, c in load_cities().items():
         if key == k or key in getattr(c, "ALIASES", ()): return k, c
-    sys.exit(f"unknown city '{name}'. choices: {', '.join(cities)}\nfor any other place use --lat and --lon")
+    return None
+
+def did_you_mean(name):
+    near = difflib.get_close_matches(name.lower().replace(" ", "-"), load_cities(), 1)
+    return f" Did you mean {near[0]}?" if near else ""
+
+def find_city(name):
+    found = match_city(name)
+    if not found: sys.exit(f"unknown city '{name}'.{did_you_mean(name)}\nrun {APP} to pick from the list, or use --lat and --lon for any other place")
+    return found
 
 def check_coords(lat, lon):
     if lat is None or lon is None: sys.exit("--lat and --lon must be given together")
@@ -391,19 +400,66 @@ def load_cfg():
     if CFG.exists(): cfg.update(json.loads(CFG.read_text()))
     return cfg
 
-def save_choice(args):
+def cfg_stamp():
+    return CFG.stat().st_mtime_ns if CFG.exists() else 0
+
+def wait_for_redraw(seconds, stamp):
+    """Sleep until the next redraw is due, or until the settings change."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and cfg_stamp() == stamp: time.sleep(1)
+
+def save_choice(**choice):
+    """Remember city=KEY, or lat= and lon=. A running wallpaper notices by itself."""
     cfg = json.loads(CFG.read_text()) if CFG.exists() else {}
     for k in ("city", "lat", "lon"): cfg.pop(k, None)
-    if args.lat is not None or args.lon is not None:
-        cfg["lat"], cfg["lon"] = check_coords(args.lat, args.lon)
-    elif args.name or args.city:
-        cfg["city"] = find_city(args.name or args.city)[0]
-    else: sys.exit("say which city, or give --lat and --lon")
+    cfg.update(choice)
     CFG.parent.mkdir(parents=True, exist_ok=True)
     tmp = CFG.with_suffix(".tmp")
     tmp.write_text(json.dumps(cfg, indent=2) + "\n")
     tmp.replace(CFG)                                    # atomic: a running wallpaper may read it any time
     print(f"saved: {cfg.get('city') or (cfg['lat'], cfg['lon'])}")
+
+def ask_coords():
+    print("Your sky will be exact, above a generic skyline. To add your city's landmark, see CONTRIBUTING.md.")
+    print("Find the coordinates by right-clicking your city in any online map.")
+    try: lat, lon = float(input("Latitude  (e.g. 30.7865): ")), float(input("Longitude (e.g. 31.0004): "))
+    except ValueError: lat = lon = math.inf
+    if abs(lat) <= 90 and abs(lon) <= 180: return {"lat": lat, "lon": lon}
+    print("Those are not valid coordinates. Use plain numbers such as 30.7865.")
+
+def ask_city():
+    """The menu: returns what to hand to save_choice()."""
+    if not sys.stdin.isatty(): sys.exit(f"no terminal to ask in. say which city: {APP} use <city>")
+    cities = list(load_cities().items())
+    current = json.loads(CFG.read_text()).get("city") if CFG.exists() else None
+    print("Which city's sky do you want?")
+    rows = -(-len(cities) // 3)                         # alphabetical down each column
+    for r in range(rows):
+        print("".join(f"{i + 1:3d}) {c.NAME + (' *' if k == current else ''):17s}"
+                      for i, (k, c) in list(enumerate(cities))[r::rows]).rstrip())
+    print("  0) My city is not listed" + ("        (* = now)" if current else ""))
+    while True:
+        answer = input("Number or name: ").strip()
+        if answer.isdecimal():
+            n = int(answer)
+            if 1 <= n <= len(cities): return {"city": cities[n - 1][0]}
+            if n > 0: print(f"There is no number {n}."); continue
+            coords = ask_coords()
+            if coords: return coords
+        elif answer:
+            found = match_city(answer)
+            if found: return {"city": found[0]}
+            print(f"I don't know '{answer}'.{did_you_mean(answer)} Pick a number, or 0 to enter coordinates.")
+
+def choose(args):
+    name = args.name or args.city
+    if args.lat is not None or args.lon is not None:
+        lat, lon = check_coords(args.lat, args.lon)
+        save_choice(lat=lat, lon=lon)
+    elif name: save_choice(city=find_city(name)[0])
+    else:
+        try: save_choice(**ask_city())
+        except (EOFError, KeyboardInterrupt): sys.exit("\ncancelled, nothing changed")
 
 def set_wallpaper(path):
     uri = path.resolve().as_uri()
@@ -427,8 +483,9 @@ def describe(now, lat, lon):
 
 def main():
     p = argparse.ArgumentParser(prog=APP, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview"], nargs="?", default="run")
-    p.add_argument("name", nargs="?", help="city, for `use`")
+    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview"], nargs="?", default="use",
+                   help="without a command: pick your city from a list")
+    p.add_argument("name", nargs="?", help="city, for `use`; leave it out to pick from a list")
     p.add_argument("--city", help="override the saved city"); p.add_argument("--lat", type=float); p.add_argument("--lon", type=float)
     p.add_argument("--at", help="pretend it is this local time in the city, e.g. 2026-12-14T18:05")
     p.add_argument("--out", help="output image for `preview`")
@@ -438,9 +495,10 @@ def main():
     if a.command == "cities":
         for k, c in load_cities().items(): print(f"{k:14s} {c.NAME}")
         return
-    if a.command == "use": save_choice(a); return
+    if a.command == "use": choose(a); return
     OUT.mkdir(parents=True, exist_ok=True)
     while True:
+        stamp = cfg_stamp()
         cfg = load_cfg()                                # re-read, so `use` applies to a running wallpaper
         lat, lon, city, tz = location(cfg, a)
         w, h = map(int, (a.size or cfg["size"]).lower().split("x"))
@@ -449,13 +507,13 @@ def main():
         if a.command == "times": describe(now, lat, lon); return
         if a.command == "preview":
             out = Path(a.out or OUT / "preview.png"); render(now, lat, lon, w, h, city).save(out); print(out); return
-        f = OUT / f"sky-{int(time.time())}.png"         # new name so GNOME reloads it
+        f = OUT / f"sky-{time.time_ns()}.png"             # new name so GNOME reloads it
         render(now, lat, lon, w, h, city).save(f)
         set_wallpaper(f)
         for old in OUT.glob("sky-*.png"):
             if old != f: old.unlink(missing_ok=True)
         if a.command == "once": return
-        time.sleep(max(5, cfg["interval"]))
+        wait_for_redraw(max(5, cfg["interval"]), stamp)
 
 if __name__ == "__main__":
     main()

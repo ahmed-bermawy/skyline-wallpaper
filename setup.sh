@@ -77,31 +77,7 @@ if ! "$PY" -c 'from PIL import Image' 2>/dev/null; then
 fi
 export PYTHONDONTWRITEBYTECODE=1
 
-# ---- which city? ----
-if ((${#CHOICE[@]} == 0)); then
-    [[ -t 0 ]] || die "no terminal to ask in: use --city NAME"
-    mapfile -t KEYS < <("$PY" "$SRC/skyline_wallpaper.py" cities | awk '{print $1}')   # key, then name
-    mapfile -t NAMES < <("$PY" "$SRC/skyline_wallpaper.py" cities | sed 's/^[^ ]* *//')
-    say "Which city's sky do you want?"
-    for i in "${!NAMES[@]}"; do printf '%3d) %-16s' $((i + 1)) "${NAMES[i]}"; (((i + 1) % 3)) || echo; done
-    printf '\n  0) My city is not listed\n'
-    while ((${#CHOICE[@]} == 0)); do
-        read -rp "Number or name: " answer || die "cancelled"
-        if [[ $answer == 0 ]]; then
-            echo "Your sky will be exact, above a generic skyline. To add your city's own landmark, see CONTRIBUTING.md."
-            echo "Find the coordinates by right-clicking your city in any online map."
-            read -rp "Latitude  (e.g. 30.7865): " lat || die "cancelled"
-            read -rp "Longitude (e.g. 31.0004): " lon || die "cancelled"
-            if "$PY" "$SRC/skyline_wallpaper.py" times --lat="$lat" --lon="$lon" >/dev/null 2>&1; then CHOICE=("--lat=$lat" "--lon=$lon")
-            else echo "Those are not valid coordinates. Use plain numbers such as 30.7865."; fi
-        elif [[ $answer =~ ^[0-9]{1,3}$ ]]; then
-            if ((10#$answer >= 1 && 10#$answer <= ${#KEYS[@]})); then CHOICE=("${KEYS[10#$answer - 1]}"); else echo "There is no number $answer."; fi
-        elif [[ -n $answer ]]; then
-            if "$PY" "$SRC/skyline_wallpaper.py" times --city="$answer" >/dev/null 2>&1; then CHOICE=("$answer")
-            else echo "I don't know '$answer'. Pick a number, or 0 to enter coordinates."; fi
-        fi
-    done
-fi
+# ---- which city? (asks with a menu when none was given) ----
 "$PY" "$SRC/skyline_wallpaper.py" use "${CHOICE[@]}"
 
 # ---- install ----
@@ -137,7 +113,7 @@ systemctl --user enable --quiet "$APP" || die "could not enable the $APP service
 systemctl --user restart "$APP" || die "could not start the $APP service"
 
 say "Done. Your wallpaper now follows the real sky and starts by itself when you log in."
-echo "  change city:  $APP use <city>     (applies at the next redraw)"
+echo "  change city:  $APP     (pick from the list)"
 echo "  prayer times: $APP times"
 echo "  remove:       ./setup.sh --uninstall"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "  note: ~/.local/bin is not on your PATH yet; log out and in, or use $BIN" ;; esac

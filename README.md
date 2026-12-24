@@ -40,7 +40,8 @@ small file, and an AI assistant such as Claude can draw it for you.
 ## Use
 
 ```bash
-skyline-wallpaper use alexandria     # change city, applies at the next redraw
+skyline-wallpaper                    # change city: pick from the list
+skyline-wallpaper use alexandria     # or name it directly
 skyline-wallpaper times              # sun and prayer times
 skyline-wallpaper cities             # list the cities
 skyline-wallpaper preview --city mecca --at 2026-12-14T17:00 --out mecca.png
