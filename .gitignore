@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+preview/*-sunset.jpg
+preview/*-day.jpg
+preview/*-night.jpg
