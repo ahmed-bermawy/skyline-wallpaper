@@ -297,14 +297,18 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
     near = lerp(far, (6, 10, 20), 0.8)
     d = ImageDraw.Draw(img, "RGBA")
     scene = Scene(img, W, H, horizon, hor, sx, s_alt, far_shade, far_lit, far_cap, sun_left)
-    if city: city.draw(scene)
-    else: city_blocks(d, W, horizon, far)
-    d.polygon(dune(W, H, horizon + H * 0.01, H * 0.012, 3), fill=far)
-    if hasattr(city, "foreground"):                     # water and anything else in front of the ground
-        city.foreground(scene)
-        d = ImageDraw.Draw(img, "RGBA")
-    d.polygon(dune(W, H, horizon + H * 0.07, H * 0.02, 11, 1.2), fill=mid)
-    d.polygon(dune(W, H, horizon + H * 0.15, H * 0.03, 19, 2.4), fill=near)
+    if hasattr(city, "paint"):                          # a full scene: the city paints its own ground too
+        scene.start_painting()
+        city.paint(scene)
+    else:
+        if city: city.draw(scene)
+        else: city_blocks(d, W, horizon, far)
+        d.polygon(dune(W, H, horizon + H * 0.01, H * 0.012, 3), fill=far)
+        if hasattr(city, "foreground"):                 # water and anything else in front of the ground
+            city.foreground(scene)
+            d = ImageDraw.Draw(img, "RGBA")
+        d.polygon(dune(W, H, horizon + H * 0.07, H * 0.02, 11, 1.2), fill=mid)
+        d.polygon(dune(W, H, horizon + H * 0.15, H * 0.03, 19, 2.4), fill=near)
 
     # full dotted sun path (dips below the horizon so Fajr and Isha sit on it)
     ov = ImageDraw.Draw(img, "RGBA")

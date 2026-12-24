@@ -4,7 +4,7 @@ A live sky wallpaper for Linux (GNOME), with your city's skyline. The sun, moon 
 and twilight colours are calculated for your city and redrawn every minute.
 The five prayer times sit on the sun's path, with a countdown to the next one.
 
-![Twenty cities at sunset](preview/gallery.jpg)
+![Every landmark city at sunset](preview/gallery.jpg)
 
 ## Install
 
@@ -23,15 +23,15 @@ Once installed it makes no network requests.
 
 ## Cities
 
-| | With their own landmark |
+| | Each with its own landmarks |
 |---|---|
-| Egypt | Cairo, Alexandria, Tanta |
+| Egypt | Cairo, Giza, Alexandria, Tanta |
 | Arabian Peninsula | Mecca, Medina, Riyadh, Kuwait City, Manama, Doha, Abu Dhabi, Dubai, Muscat, Sanaa |
 | Levant and Iraq | Jerusalem, Amman, Beirut, Damascus, Baghdad |
 | Türkiye and Iran | Istanbul, Tehran |
-
-Casablanca, Jakarta, London, New York, Paris and Tokyo have the right sky but still a
-generic skyline.
+| Morocco | Casablanca |
+| Asia | Jakarta, Tokyo |
+| Europe and America | London, Paris, New York |
 
 **Your city is not here?** Choose `0` in the setup and enter its coordinates: the sky is
 just as exact, above a generic skyline, with times in your computer's time zone. Or [add your city](CONTRIBUTING.md). It is one
