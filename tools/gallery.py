@@ -31,7 +31,7 @@ def main():
                 shot(city, moment).save(out / f"{key}-{moment}.jpg", quality=88)
                 print(out / f"{key}-{moment}.jpg")
         return
-    cities = [(k, c) for k, c in sw.load_cities().items() if "Landmark wanted" not in (c.__doc__ or "")]
+    cities = list(sw.load_cities().items())
     cols, tw, th = 3, 640, 360
     sheet = Image.new("RGB", (cols * tw, -(-len(cities) // cols) * th))
     for i, (key, city) in enumerate(cities):
