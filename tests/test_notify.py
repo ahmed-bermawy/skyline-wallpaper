@@ -129,6 +129,12 @@ class Service(unittest.TestCase):
         for wrong in ("61", "-5", "soon"):
             with self.assertRaises(SystemExit): self.command(wrong)
 
+    def test_true_and_false_written_by_hand(self):
+        for value, answer, shown in ((False, "off", 0), (True, "at each prayer time", 1)):
+            app.CFG.write_text(json.dumps({"notify": value}))
+            self.assertIn(answer, self.command())
+            self.assertEqual(len(self.announce_at(TIMES["maghrib"], lead=value)), shown)
+
     def test_says_what_to_install(self):
         self.assertIn("libnotify-bin", self.command("on", program=None))
         self.assertEqual(json.loads(app.CFG.read_text())["notify"], 0)

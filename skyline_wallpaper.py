@@ -456,6 +456,10 @@ def switch_weather(state):
     if state: save_cfg(lambda cfg: cfg.update(weather=state == "on"))
     print("weather is " + ("on. Data: MET Norway (CC BY 4.0)" if load_cfg()["weather"] else "off. Nothing is sent or fetched"))
 
+def notify_lead(cfg):
+    """Minutes ahead of each prayer, or None for off. Edited by hand it may also be true or false."""
+    return {True: 0, False: None}[cfg["notify"]] if isinstance(cfg["notify"], bool) else cfg["notify"]
+
 def choose_notify(words):
     """`notify on`, `notify 10` (minutes ahead) or `notify off`. Alone: show the present choice."""
     if len(words) > 1: sys.exit("say one choice, e.g. `notify on` or `notify 10`")
@@ -464,13 +468,13 @@ def choose_notify(words):
         if w not in ("on", "off") and not (w.isdecimal() and int(w) <= notify.MAX_LEAD):
             sys.exit(f"unknown choice '{w}'. say on, off, or how many minutes ahead (up to {notify.MAX_LEAD})")
         save_cfg(lambda cfg: cfg.update(notify=None if w == "off" else 0 if w == "on" else int(w)))
-    lead = load_cfg()["notify"]
+    lead = notify_lead(load_cfg())
     print("notifications are " + ("off" if lead is None else f"on, {lead} min before each prayer" if lead else "on, at each prayer time"))
     if lead is not None and notify.missing(): print(notify.missing())
 
 def announce(cfg, lat, lon, city, tz, lang, rules):
     """Show a notification if one is due now and has not been shown yet."""
-    lead = cfg["notify"]
+    lead = notify_lead(cfg)
     if lead is None: return
     found = notify.due(datetime.now(timezone.utc).astimezone(tz), lead, lat, lon, rules)
     if found and notify.first_time(OUT / "announced.json", *found, [lat, lon]):

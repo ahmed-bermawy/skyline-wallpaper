@@ -115,7 +115,7 @@ skyline-wallpaper notify               # show the present choice
 ```
 
 They use the wallpaper's times and language, and make no sound of their own. A prayer that passed while the
-computer slept is not announced late. They need `notify-send`; if it is missing, the command says what to install.
+computer slept is not announced late. They need `notify-send`. If it is missing, the command says what to install.
 
 ## Credits
 
