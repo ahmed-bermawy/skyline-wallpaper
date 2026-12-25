@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Tokyo", 35.6762, 139.6503, "Asia/Tokyo"
+NAME_AR, METHOD = "طوكيو", "mwl"
 
 RED = (226, 82, 52)
 VERMILION = (206, 58, 44)

@@ -1,5 +1,6 @@
 """Medina: the Prophet's Mosque with the Green Dome, its umbrellas, Quba Mosque and Mount Uhud."""
 NAME, LAT, LON, TZ = "Medina", 24.4672, 39.6111, "Asia/Riyadh"
+NAME_AR, METHOD = "المدينة المنورة", "makkah"
 ALIASES = ("madinah", "madina")
 
 MARBLE = (240, 226, 202)

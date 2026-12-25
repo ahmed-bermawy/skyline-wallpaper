@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Abu Dhabi", 24.4539, 54.3773, "Asia/Dubai"
+NAME_AR, METHOD = "أبوظبي", "dubai"
 
 WHITE = (250, 248, 242)
 GOLD = (226, 178, 74)

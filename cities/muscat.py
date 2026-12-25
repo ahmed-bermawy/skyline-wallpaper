@@ -2,6 +2,7 @@
 import math
 
 NAME, LAT, LON, TZ = "Muscat", 23.588, 58.3829, "Asia/Muscat"
+NAME_AR, METHOD = "مسقط", "makkah"
 ALIASES = ("masqat", "oman")
 
 WHITE = (248, 242, 228)

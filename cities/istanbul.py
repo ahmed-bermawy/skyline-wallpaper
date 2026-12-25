@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Istanbul", 41.0082, 28.9784, "Europe/Istanbul"
+NAME_AR, METHOD = "إسطنبول", "turkey"
 
 STONE = (212, 212, 212)
 LEAD = (134, 150, 172)

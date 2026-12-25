@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Casablanca", 33.5731, -7.5898, "Africa/Casablanca"
+NAME_AR, METHOD = "الدار البيضاء", "morocco"
 ALIASES = ("casa",)
 
 STONE = (236, 216, 180)

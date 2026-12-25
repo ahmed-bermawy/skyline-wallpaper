@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Beirut", 33.8938, 35.5018, "Asia/Beirut"
+NAME_AR, METHOD = "بيروت", "egypt"
 
 ROCK = (222, 192, 150)
 AMBER = (232, 194, 132)

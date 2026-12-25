@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Sanaa", 15.3694, 44.191, "Asia/Aden"
+NAME_AR, METHOD = "صنعاء", "makkah"
 ALIASES = ("sana'a",)
 
 BRICK = (190, 122, 78)

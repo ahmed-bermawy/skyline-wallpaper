@@ -2,6 +2,7 @@
 import math
 
 NAME, LAT, LON, TZ = "London", 51.5072, -0.1276, "Europe/London"
+NAME_AR, METHOD = "لندن", "mwl"
 
 GOTHIC = (222, 194, 142)
 STONE = (222, 216, 202)

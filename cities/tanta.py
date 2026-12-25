@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Tanta", 30.7865, 31.0004, "Africa/Cairo"
+NAME_AR, METHOD = "طنطا", "egypt"
 
 STONE = (236, 214, 178)
 TRIM = (190, 146, 116)

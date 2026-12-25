@@ -2,6 +2,7 @@
 import math
 
 NAME, LAT, LON, TZ = "New York", 40.7128, -74.006, "America/New_York"
+NAME_AR, METHOD = "نيويورك", "isna"
 ALIASES = ("nyc", "new york city")
 
 COPPER = (112, 178, 156)

@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Dubai", 25.2048, 55.2708, "Asia/Dubai"
+NAME_AR, METHOD = "دبي", "dubai"
 
 STEEL = (188, 200, 212)
 WHITE = (246, 246, 244)

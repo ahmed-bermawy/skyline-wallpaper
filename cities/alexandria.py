@@ -4,6 +4,7 @@ import math, random
 from scene import lerp
 
 NAME, LAT, LON, TZ = "Alexandria", 31.2001, 29.9187, "Africa/Cairo"
+NAME_AR, METHOD = "الإسكندرية", "egypt"
 ALIASES = ("alex", "iskandariya")
 
 LIMESTONE = (238, 214, 166)

@@ -1,5 +1,6 @@
 """Doha: the West Bay towers, the Museum of Islamic Art, Fanar and the dhows."""
 NAME, LAT, LON, TZ = "Doha", 25.2854, 51.531, "Asia/Qatar"
+NAME_AR, METHOD = "الدوحة", "qatar"
 
 GLASS = (122, 164, 204)
 STEEL = (186, 198, 210)
