@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-import notify, sky, weather
+import decorations, notify, sky, weather
 from prayer import METHODS, PRAYERS, hijri, jd, next_prayer, rules_for, solar_events
 from scene import Scene, lerp
 from words import LANGUAGES, can_draw, system_language
@@ -144,11 +144,11 @@ def city_blocks(d, w, horizon, col, seed=7):
         if bh: d.rectangle([x, horizon - bh, x + bw, horizon + 2], fill=col)
         x += bw + rnd.choice([0, 0, 6, 14])
 
-def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=None):
+def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=None, decorated=True):
     """The picture for one moment.
 
     `wx` is a weather.Weather (None: a clear sky), `code` a language of words.py, and `rules`
-    prayer.Rules (None: the way of the city's country)."""
+    prayer.Rules (None: the way of the city's country). `decorated` allows the decorations of Ramadan and Eid."""
     lang, rules = LANGUAGES[code], rules or rules_for(city)
     S = 2
     W, H = w * S, h * S
@@ -200,11 +200,13 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
     sky.draw_stars(img, j, s_alt, horizon, lambda ra, dec: alt_az(ra, dec, j, lat, lon))
 
     # moon with real phase
+    moon = None                                         # its place, which the decorations leave free
     if m_alt > -3 and gloom < 0.6:
         # among the stars, but kept on the screen when it stands behind the viewer
         mx, my = sky.project(max(m_alt, 3), m_az, W, horizon) or (W if m_az > 180 else 0, horizon * 0.4)
         mx, my = min(max(mx, W * 0.08), W * 0.92), min(max(my, H * 0.09), horizon - 20)
         r = int(H * 0.034)
+        moon = mx - r * 1.4, my - r * 1.4, mx + r * 1.4, my + r * 1.4
         c = r * 3
         layer = Image.new("RGBA", (c * 2, c * 2), (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
@@ -263,6 +265,24 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
 
     if wx and wx.kind: sky.draw_weather(img, wx, int(now.timestamp() // 60), s_alt, horizon)
 
+    em = H * (1.12 if lang.rtl else 1)                  # Arabic letters are smaller at the same font size
+    way = {"direction": "rtl", "language": code} if lang.rtl else {}
+    day, month, year = hijri(now, rules)
+    festive = decorations.season(day, month) if decorated else None
+    if festive:
+        busy, greeting = [moon] if moon else [], None
+        if festive == "eid":
+            f_g = font(int(em * 0.042), True, code)
+            x0, y0, x1, y1 = f_g.getbbox(lang.eid, anchor="mm", **way)
+            width = x1 - x0 + H * 0.02
+            greeting = decorations.greeting_place(W, H, width, y1 - y0 + H * 0.01, moon)
+            f_g = font(int(em * 0.042 * (greeting[2] - greeting[0]) / width + 1e-6), True, code)     # as large as its box allows
+            busy.append(greeting)
+        decorations.Decorations(img, s_alt, scene.day, busy).draw(festive)
+        if greeting:
+            ImageDraw.Draw(img, "RGBA").text(((greeting[0] + greeting[2]) / 2, (greeting[1] + greeting[3]) / 2), lang.eid, font=f_g, anchor="mm",
+                                             fill=(255, 222, 150, 255), stroke_width=4, stroke_fill=(20, 12, 30, 120), **way)
+
     # full dotted sun path (dips below the horizon so Fajr and Isha sit on it)
     ov = ImageDraw.Draw(img, "RGBA")
     for i in range(-24, 205, 2):
@@ -273,9 +293,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
 
     # the five prayers, each placed where the sun is at that time
     nxt = next_prayer(now, lat, lon, rules)
-    em = H * (1.12 if lang.rtl else 1)                  # Arabic letters are smaller at the same font size
     f_n, f_t, f_s = font(int(em * 0.021), True, code), font(int(em * 0.018), False, code), font(int(em * 0.015), False, code)
-    way = {"direction": "rtl", "language": code} if lang.rtl else {}
     def say(x, y, text, f, fill, anchor="mm", halo=3, shade=100):
         ov.text((x, y), text, font=f, fill=fill, anchor=anchor, stroke_width=halo, stroke_fill=(20, 12, 30, shade), **way)
     span = max(1, (ss - sr).total_seconds()) if sr and ss else 1
@@ -295,7 +313,6 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         say(tx, ty, lang.prayers[key], f_n, (255, 255, 255, 250), anc, shade=110)
         say(tx, ty + H * 0.026, lang.time(t), f_t, (255, 255, 255, 235), anc)
 
-    day, month, year = hijri(now, rules)
     if month: say(cx, H * 0.06, lang.date(day, month, year), f_t, (255, 255, 255, 225))
     if wx: say(cx, H * (0.088 if month else 0.06), lang.weather(wx), f_t, (255, 255, 255, 225))
 
@@ -364,7 +381,7 @@ def location(cfg, args):
 
 # ---------- CLI ----------
 def load_cfg():
-    cfg = {"interval": 60, "size": "1920x1080", "weather": True, "notify": None}
+    cfg = {"interval": 60, "size": "1920x1080", "weather": True, "notify": None, "decorations": True}
     if CFG.exists(): cfg.update(json.loads(CFG.read_text()))
     return cfg
 
@@ -456,6 +473,10 @@ def switch_weather(state):
     if state: save_cfg(lambda cfg: cfg.update(weather=state == "on"))
     print("weather is " + ("on. Data: MET Norway (CC BY 4.0)" if load_cfg()["weather"] else "off. Nothing is sent or fetched"))
 
+def switch_decorations(state):
+    if state: save_cfg(lambda cfg: cfg.update(decorations=state == "on"))
+    print("decorations are " + ("on, in Ramadan and on both Eids" if load_cfg()["decorations"] else "off"))
+
 def notify_lead(cfg):
     """Minutes ahead of each prayer, or None for off. Edited by hand it may also be true or false."""
     return {True: 0, False: None}[cfg["notify"]] if isinstance(cfg["notify"], bool) else cfg["notify"]
@@ -543,9 +564,9 @@ def describe(now, lat, lon, wx, rules):
 
 def main():
     p = argparse.ArgumentParser(prog=APP, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview", "weather", "language", "prayer", "notify"], nargs="?", default="use",
+    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview", "weather", "language", "prayer", "notify", "decorations"], nargs="?", default="use",
                    help="without a command: pick your city from a list")
-    p.add_argument("words", nargs="*", help="`use` CITY, `weather` on|off, `language` en|ar, `prayer` METHOD hanafi fajr=2, `notify` on|off|MINUTES; "
+    p.add_argument("words", nargs="*", help="`use` CITY, `weather` on|off, `language` en|ar, `prayer` METHOD hanafi fajr=2, `notify` on|off|MINUTES, `decorations` on|off; "
                    "leave them out to be asked, or to see the present choice")
     p.add_argument("--city", help="override the saved city"); p.add_argument("--lat", type=float); p.add_argument("--lon", type=float)
     p.add_argument("--at", help="pretend it is this local time in the city, e.g. 2026-12-14T18:05")
@@ -564,6 +585,9 @@ def main():
     if a.command == "weather":
         if a.words not in ([], ["on"], ["off"]): p.error("say `weather on` or `weather off`")
         switch_weather("".join(a.words)); return
+    if a.command == "decorations":
+        if a.words not in ([], ["on"], ["off"]): p.error("say `decorations on` or `decorations off`")
+        switch_decorations("".join(a.words)); return
     if a.words and a.command != "use": p.error("a city name goes with `use`; otherwise write --city NAME")
     if a.command == "cities":
         for k, c in load_cities().items(): print(f"{k:14s} {c.NAME}")
@@ -582,9 +606,9 @@ def main():
         wx = weather_now(cfg, a, lat, lon, now)
         if a.command == "times": describe(now, lat, lon, wx, rules); return
         if a.command == "preview":
-            out = Path(a.out or OUT / "preview.png"); render(now, lat, lon, w, h, city, wx, lang.code, rules).save(out); print(out); return
+            out = Path(a.out or OUT / "preview.png"); render(now, lat, lon, w, h, city, wx, lang.code, rules, cfg["decorations"]).save(out); print(out); return
         f = OUT / f"sky-{time.time_ns()}.png"             # new name so GNOME reloads it
-        render(now, lat, lon, w, h, city, wx, lang.code, rules).save(f)
+        render(now, lat, lon, w, h, city, wx, lang.code, rules, cfg["decorations"]).save(f)
         set_wallpaper(f)
         for old in OUT.glob("sky-*.png"):
             if old != f: old.unlink(missing_ok=True)
