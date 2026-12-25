@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Riyadh", 24.7136, 46.6753, "Asia/Riyadh"
+NAME_AR, METHOD = "الرياض", "makkah"
 
 GLASS = (128, 170, 206)
 STEEL = (184, 194, 206)

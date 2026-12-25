@@ -17,7 +17,7 @@ import skyline_wallpaper as sw  # noqa: E402
 
 def shot(city, moment="sunset", size=(1280, 720)):
     day = datetime(2026, 3, 24, 12, tzinfo=ZoneInfo(city.TZ))
-    sunset = sw.solar_events(day, city.LAT, city.LON)["sunset"]
+    sunset = sw.solar_events(day, city.LAT, city.LON)["set"]
     at = {"sunset": sunset - timedelta(minutes=25), "day": day, "night": sunset + timedelta(hours=3)}[moment]
     return sw.render(at, city.LAT, city.LON, *size, city)
 

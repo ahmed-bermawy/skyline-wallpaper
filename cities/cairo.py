@@ -2,6 +2,7 @@
 import random
 
 NAME, LAT, LON, TZ = "Cairo", 30.0444, 31.2357, "Africa/Cairo"
+NAME_AR, METHOD = "القاهرة", "egypt"
 
 LIMESTONE = (226, 200, 160)
 ALABASTER = (238, 224, 204)

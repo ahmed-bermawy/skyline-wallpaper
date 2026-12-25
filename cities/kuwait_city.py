@@ -2,6 +2,7 @@
 import math
 
 NAME, LAT, LON, TZ = "Kuwait City", 29.3759, 47.9774, "Asia/Kuwait"
+NAME_AR, METHOD = "مدينة الكويت", "kuwait"
 ALIASES = ("kuwait",)
 
 GLASS = (128, 166, 200)

@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Baghdad", 33.3152, 44.3661, "Asia/Baghdad"
+NAME_AR, METHOD = "بغداد", "mwl"
 
 TURQUOISE = (36, 162, 184)
 BRICK = (222, 186, 132)

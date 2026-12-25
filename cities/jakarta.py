@@ -2,6 +2,7 @@
 import math
 
 NAME, LAT, LON, TZ = "Jakarta", -6.2088, 106.8456, "Asia/Jakarta"
+NAME_AR, METHOD = "جاكرتا", "indonesia"
 
 MARBLE = (246, 242, 232)
 GOLD = (244, 184, 52)

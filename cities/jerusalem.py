@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Jerusalem", 31.7683, 35.2137, "Asia/Jerusalem"
+NAME_AR, METHOD = "القدس", "mwl"
 ALIASES = ("al-quds", "quds")
 
 STONE = (234, 214, 176)

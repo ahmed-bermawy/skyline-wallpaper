@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Aswan", 24.0889, 32.8998, "Africa/Cairo"
+NAME_AR, METHOD = "أسوان", "egypt"
 ALIASES = ("assuan", "nubia")
 
 SAND = (236, 184, 112)

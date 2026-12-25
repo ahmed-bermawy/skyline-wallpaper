@@ -19,6 +19,7 @@ assistant, and paste this with your city filled in:
 """Tanta: the Mosque of Ahmad al-Badawi."""
 
 NAME, LAT, LON, TZ = "Tanta", 30.7865, 31.0004, "Africa/Cairo"
+NAME_AR, METHOD = "طنطا", "egypt"      # the Arabic name, for typing it in `use`, and the prayer method
 ALIASES = ("tantah",)                  # optional other spellings, lower case
 
 STONE = (232, 212, 178)                # the colour in full daylight
@@ -34,6 +35,7 @@ def foreground(s):                     # optional: sea or river
     s.water(0, boats=((560, 3),))
 ```
 
+- `METHOD` is one of the names in `METHODS` in `prayer.py`. Use `"mwl"` if your country has none.
 - `x` runs from 0 to 1000 across the screen, `y` is the height above the horizon. In Cairo the
   Great Pyramid is 75 tall.
 - With this short `draw(s)` style, keep the landmark between x = 480 and 860, and below about

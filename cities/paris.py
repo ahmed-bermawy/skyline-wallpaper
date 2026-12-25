@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Paris", 48.8566, 2.3522, "Europe/Paris"
+NAME_AR, METHOD = "باريس", "france"
 
 IRON = (150, 112, 86)
 STONE = (238, 222, 192)

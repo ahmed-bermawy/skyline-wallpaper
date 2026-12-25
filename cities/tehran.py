@@ -2,6 +2,7 @@
 import math
 
 NAME, LAT, LON, TZ = "Tehran", 35.6892, 51.389, "Asia/Tehran"
+NAME_AR, METHOD = "طهران", "tehran"
 
 MARBLE = (246, 240, 228)
 TURQUOISE = (70, 176, 190)

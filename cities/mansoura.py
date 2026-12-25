@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Mansoura", 31.0409, 31.3785, "Africa/Cairo"
+NAME_AR, METHOD = "المنصورة", "egypt"
 ALIASES = ("el mansoura", "al mansurah", "mansourah")
 
 WHITE = (248, 242, 228)

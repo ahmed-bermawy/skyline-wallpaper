@@ -6,7 +6,7 @@ colours) once a minute and sets it as the desktop wallpaper. Also shows sun and 
 times. Python + Pillow only. The weather is its only use of the network, and
 `weather off` stops it.
 """
-import argparse, difflib, functools, importlib, json, math, os, random, subprocess, sys, time
+import argparse, difflib, functools, importlib, json, math, os, random, subprocess, sys, time, unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -14,7 +14,9 @@ from zoneinfo import ZoneInfo
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 import sky, weather
+from prayer import METHODS, PRAYERS, hijri, jd, next_prayer, rules_for, solar_events
 from scene import Scene, lerp
+from words import LANGUAGES, can_draw, system_language
 
 APP = "skyline-wallpaper"
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / APP / "config.json"
@@ -22,21 +24,6 @@ OUT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / APP
 RAD = math.pi / 180
 
 # ---------- astronomy ----------
-def jd(dt):  # Julian date from aware datetime
-    return dt.astimezone(timezone.utc).timestamp() / 86400 + 2440587.5
-
-def sun_decl_eot(j):
-    """Solar declination (deg) and equation of time (minutes), low-precision."""
-    d = j - 2451545.0
-    g = (357.529 + 0.98560028 * d) % 360
-    q = (280.459 + 0.98564736 * d) % 360
-    L = (q + 1.915 * math.sin(g * RAD) + 0.020 * math.sin(2 * g * RAD)) % 360
-    e = 23.439 - 0.00000036 * d
-    ra = math.degrees(math.atan2(math.cos(e * RAD) * math.sin(L * RAD), math.cos(L * RAD))) / 15 % 24
-    decl = math.degrees(math.asin(math.sin(e * RAD) * math.sin(L * RAD)))
-    eot = (q / 15 - ra + 12) % 24 - 12
-    return decl, eot * 60
-
 def alt_az(ra_h, dec, j, lat, lon):
     gmst = (18.697374558 + 24.06570982441908 * (j - 2451545.0)) % 24
     ha = ((gmst + lon / 15 - ra_h) % 24) * 15 * RAD
@@ -75,30 +62,6 @@ def moon_pos(j, lat, lon):
     elong = (lam - sun_lon) % 360
     return alt, az, (1 - math.cos(elong * RAD)) / 2, elong < 180
 
-def solar_events(day, lat, lon):
-    """Sun/prayer times for the solar day at `lon` that contains `day`, given in day's time zone."""
-    tz = day.tzinfo
-    # The date comes from the Sun, not the clock: the PC may be many time zones away from the place
-    solar = day.astimezone(timezone.utc) + timedelta(hours=lon / 15)
-    noon_utc = datetime(solar.year, solar.month, solar.day, 12, tzinfo=timezone.utc) - timedelta(hours=lon / 15)
-    decl, eot = sun_decl_eot(jd(noon_utc))
-    transit = noon_utc - timedelta(minutes=eot)
-
-    def hours_to(angle):  # sun at altitude `angle` (deg, negative below horizon)
-        c = (math.sin(angle * RAD) - math.sin(lat * RAD) * math.sin(decl * RAD)) / (
-            math.cos(lat * RAD) * math.cos(decl * RAD))
-        return None if abs(c) > 1 else math.degrees(math.acos(c)) / 15
-
-    def at(angle, sign):
-        h = hours_to(angle)
-        return None if h is None else (transit + sign * timedelta(hours=h)).astimezone(tz)
-
-    asr_alt = math.degrees(math.atan(1 / (1 + math.tan(abs(lat - decl) * RAD))))
-    return {
-        "fajr": at(-18, -1), "sunrise": at(-0.833, -1), "dhuhr": (transit + timedelta(minutes=1)).astimezone(tz),
-        "asr": at(asr_alt, 1), "sunset": at(-0.833, 1), "maghrib": at(-0.833, 1), "isha": at(-17, 1),
-    }
-
 # ---------- rendering ----------
 # Sky palette: (sun altitude, [colour at zenith .. horizon]). Five vertical stops per
 # altitude, so the sky has real bands (navy > indigo > purple > magenta > orange at dusk)
@@ -131,21 +94,21 @@ def sky_at(stops, t):
             return lerp(c0, c1, u * u * (3 - 2 * u))
     return stops[-1]
 
-FONT = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
-FONT_B = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
+FONTS = "/usr/share/fonts/truetype/"
 @functools.lru_cache
-def font_file(bold):
-    """A sans font on any distribution: Noto, else DejaVu, else whatever fontconfig suggests."""
-    for p in (FONT_B if bold else FONT, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+def font_file(bold, code):
+    """A sans font for the language on any distribution: Noto, else DejaVu, else whatever fontconfig suggests."""
+    weight = "Bold" if bold else "Regular"
+    for p in (f"{FONTS}noto/NotoSans{'Arabic' if code == 'ar' else ''}-{weight}.ttf", f"{FONTS}dejavu/DejaVuSans{'-Bold' if bold else ''}.ttf"):
         if os.path.exists(p): return p
     try:
-        p = subprocess.run(["fc-match", "-f", "%{file}", "sans:bold" if bold else "sans"], capture_output=True, text=True).stdout
+        p = subprocess.run(["fc-match", "-f", "%{file}", f"sans{':bold' if bold else ''}:lang={code}"], capture_output=True, text=True).stdout
         ImageFont.truetype(p, 10)
         return p
     except OSError: sys.exit("no usable font found: please install Noto Sans or DejaVu Sans")
 
-def font(size, bold=False):
-    return ImageFont.truetype(font_file(bold), size)
+def font(size, bold=False, code="en"):
+    return ImageFont.truetype(font_file(bold, code), size)
 
 def soft_glow(size, center, radius, color, strength, squash=1.0):
     """Radial glow drawn at 1/4 resolution then upscaled (cheap and smooth).
@@ -181,27 +144,18 @@ def city_blocks(d, w, horizon, col, seed=7):
         if bh: d.rectangle([x, horizon - bh, x + bw, horizon + 2], fill=col)
         x += bw + rnd.choice([0, 0, 6, 14])
 
-def fmt12(t):
-    return t.strftime("%I:%M %p").lstrip("0")
+def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=None):
+    """The picture for one moment.
 
-def next_prayer(now, lat, lon):
-    """First prayer after `now`. Yesterday counts too: in northern summers Isha falls after midnight."""
-    times = []
-    for d in (-1, 0, 1):
-        ev = solar_events(now + timedelta(days=d), lat, lon)
-        times += [(ev[k], k.capitalize()) for k in ("fajr", "dhuhr", "asr", "maghrib", "isha") if ev[k] and ev[k] > now]
-    if not times: return None
-    t, name = min(times)
-    return name, t
-
-def render(now, lat, lon, w=1920, h=1080, city=None, wx=None):
-    """The picture for one moment. `wx` is a weather.Weather; None leaves the sky clear."""
+    `wx` is a weather.Weather (None: a clear sky), `code` a language of words.py, and `rules`
+    prayer.Rules (None: the way of the city's country)."""
+    lang, rules = LANGUAGES[code], rules or rules_for(city)
     S = 2
     W, H = w * S, h * S
     j = jd(now)
     s_alt, s_az = sun_pos(j, lat, lon)
     m_alt, m_az, m_frac, waxing = moon_pos(j, lat, lon)
-    ev = solar_events(now, lat, lon)
+    ev = solar_events(now, lat, lon, rules)
     horizon = int(H * 0.76)
     gloom = sky.gloom_of(wx)
 
@@ -223,7 +177,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None):
 
     # sun arc geometry: sunrise on the left, sunset on the right
     cx, rx, ry = W / 2, W * 0.385, H * 0.48
-    sr, ss = ev["sunrise"], ev["sunset"]
+    sr, ss = ev["rise"], ev["set"]
     frac = (now - sr).total_seconds() / max(1, (ss - sr).total_seconds()) if sr and ss else 0.5
     ang = math.pi * frac
     sx, sy = cx - rx * math.cos(ang), horizon - ry * math.sin(ang)
@@ -318,53 +272,55 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None):
         ov.ellipse([px - 2, py - 2, px + 2, py + 2], fill=(255, 255, 255, 40 if below else (95 if s_alt > -6 else 55)))
 
     # the five prayers, each placed where the sun is at that time
-    PR = [("Fajr", ev["fajr"]), ("Dhuhr", ev["dhuhr"]), ("Asr", ev["asr"]),
-          ("Maghrib", ev["maghrib"]), ("Isha", ev["isha"])]
-    nxt = next_prayer(now, lat, lon)
-    f_n, f_t, f_s = font(int(H * 0.021), True), font(int(H * 0.018)), font(int(H * 0.015))
+    nxt = next_prayer(now, lat, lon, rules)
+    em = H * (1.12 if lang.rtl else 1)                  # Arabic letters are smaller at the same font size
+    f_n, f_t, f_s = font(int(em * 0.021), True, code), font(int(em * 0.018), False, code), font(int(em * 0.015), False, code)
+    way = {"direction": "rtl", "language": code} if lang.rtl else {}
+    def say(x, y, text, f, fill, anchor="mm", halo=3, shade=100):
+        ov.text((x, y), text, font=f, fill=fill, anchor=anchor, stroke_width=halo, stroke_fill=(20, 12, 30, shade), **way)
     span = max(1, (ss - sr).total_seconds()) if sr and ss else 1
     dip = math.asin((H * 0.96 - horizon) / ry)          # lowest point of the path that leaves room for its label
-    for name, t in PR:
+    for key in PRAYERS:
+        t = ev[key]
         if not t or not sr: continue
         a = min(max(math.pi * (t - sr).total_seconds() / span, -dip), math.pi + dip)
         px, py = cx - rx * math.cos(a), horizon - ry * math.sin(a)
-        is_next = nxt and nxt[0] == name
+        is_next = nxt and nxt[0] == key
         r = 9 if is_next else 6
         ov.ellipse([px - r - 5, py - r - 5, px + r + 5, py + r + 5], fill=(255, 200, 120, 70 if is_next else 0))
         ov.ellipse([px - r, py - r, px + r, py + r], fill=(255, 205, 130, 255) if is_next else (255, 255, 255, 235))
-        side = -1 if name in ("Fajr", "Dhuhr", "Asr") and name != "Dhuhr" else 1
-        if name == "Dhuhr": side = 0
-        if side == 0:
-            tx, ty, anc = px, py - H * 0.075, "mm"
-        else:
-            tx, ty, anc = px + side * (r + 16), py - H * 0.012, ("rm" if side < 0 else "lm")
-        ov.text((tx, ty), name, font=f_n, fill=(255, 255, 255, 250), anchor=anc, stroke_width=3, stroke_fill=(20, 12, 30, 110))
-        ov.text((tx, ty + H * 0.026), fmt12(t), font=f_t, fill=(255, 255, 255, 235), anchor=anc, stroke_width=3, stroke_fill=(20, 12, 30, 100))
+        if key == "dhuhr": tx, ty, anc = px, py - H * 0.075, "mm"
+        elif key in ("fajr", "asr"): tx, ty, anc = px - r - 16, py - H * 0.012, "rm"
+        else: tx, ty, anc = px + r + 16, py - H * 0.012, "lm"
+        say(tx, ty, lang.prayers[key], f_n, (255, 255, 255, 250), anc, shade=110)
+        say(tx, ty + H * 0.026, lang.time(t), f_t, (255, 255, 255, 235), anc)
 
-    if wx:
-        text = wx.label if wx.temp is None else f"{round(wx.temp)}° {wx.label}"
-        ov.text((cx, H * 0.06), text, font=f_t, fill=(255, 255, 255, 225), anchor="mm", stroke_width=3, stroke_fill=(20, 12, 30, 100))
+    day, month, year = hijri(now, rules)
+    if month: say(cx, H * 0.06, lang.date(day, month, year), f_t, (255, 255, 255, 225))
+    if wx: say(cx, H * (0.088 if month else 0.06), lang.weather(wx), f_t, (255, 255, 255, 225))
 
     # sunrise point (Maghrib already marks sunset)
     if sr:
         ov.ellipse([cx - rx - 4, horizon - 4, cx - rx + 4, horizon + 4], fill=(255, 255, 255, 170))
-        ov.text((cx - rx, horizon + H * 0.03), "Sunrise " + fmt12(sr), font=f_s, fill=(255, 255, 255, 220), anchor="mm", stroke_width=2, stroke_fill=(20, 12, 30, 110))
+        say(cx - rx, horizon + H * 0.03, f"{lang.prayers['sunrise']} {lang.time(ev['sunrise'])}", f_s, (255, 255, 255, 220), halo=2, shade=110)
 
     # bottom strip: five prayers in a row, next one highlighted with a countdown
     cw = W * 0.11
     x0 = W / 2 - cw * 2.5
     y0 = H * 0.90
-    for i, (name, t) in enumerate(PR):
-        cxx = x0 + cw * (i + 0.5)
-        hot = nxt and nxt[0] == name
+    for i, key in enumerate(PRAYERS):
+        t = ev[key]
+        cxx = x0 + cw * ((4 - i if lang.rtl else i) + 0.5)
+        hot = nxt and nxt[0] == key
         if hot:
             ov.rounded_rectangle([cxx - cw * 0.46, y0 - H * 0.03, cxx + cw * 0.46, y0 + H * 0.075], radius=18, fill=(255, 190, 110, 45), outline=(255, 205, 130, 170), width=2)
-        ov.text((cxx, y0), name, font=f_n, fill=(255, 215, 150, 255) if hot else (255, 255, 255, 215), anchor="mm")
-        ov.text((cxx, y0 + H * 0.028), fmt12(t) if t else "--", font=f_t, fill=(255, 255, 255, 235), anchor="mm")
-        if hot:
-            m = int((nxt[1] - now).total_seconds() // 60)
-            ov.text((cxx, y0 + H * 0.054), f"in {m // 60}h {m % 60:02d}m" if m >= 60 else f"in {m} min", font=f_s, fill=(255, 215, 150, 235), anchor="mm")
+        say(cxx, y0, lang.prayers[key], f_n, (255, 215, 150, 255) if hot else (255, 255, 255, 215), halo=0)
+        say(cxx, y0 + H * 0.028, lang.time(t) if t else "--", f_t, (255, 255, 255, 235), halo=0)
+        if hot: say(cxx, y0 + H * 0.054, lang.left(minutes_to(nxt[1], now)), f_s, (255, 215, 150, 235), halo=0)
     return img.resize((w, h), Image.LANCZOS)
+
+def minutes_to(t, now):
+    return int((t - now).total_seconds() // 60)
 
 # ---------- cities ----------
 def load_cities():
@@ -372,11 +328,15 @@ def load_cities():
     files = sorted((Path(__file__).resolve().parent / "cities").glob("[a-z]*.py"))
     return {f.stem.replace("_", "-"): importlib.import_module(f"cities.{f.stem}") for f in files}
 
+def plain(name):
+    """A city name without what people leave out: capitals, dashes, Arabic vowel signs and hamzas."""
+    letters = unicodedata.normalize("NFD", name.lower().replace("_", " ").replace("-", " "))
+    return "-".join("".join(c for c in letters if not unicodedata.combining(c)).split())
+
 def match_city(name):
     """(key, module), or None if no city has that name."""
-    key = "-".join(name.lower().replace("_", " ").replace("-", " ").split())
     for k, c in load_cities().items():
-        if key == k or key in getattr(c, "ALIASES", ()): return k, c
+        if plain(name) in map(plain, (k, getattr(c, "NAME_AR", k), *getattr(c, "ALIASES", ()))): return k, c
     return None
 
 def did_you_mean(name):
@@ -427,12 +387,63 @@ def save_cfg(change):
     return cfg
 
 def save_choice(**choice):
-    """Remember city=KEY, or lat= and lon=."""
+    """Remember city=KEY, or lat= and lon=, and the language, which the service cannot see."""
     def change(cfg):
         for k in ("city", "lat", "lon"): cfg.pop(k, None)
+        cfg.setdefault("language", system_language())
         cfg.update(choice)
     cfg = save_cfg(change)
-    print(f"saved: {cfg.get('city') or (cfg['lat'], cfg['lon'])}")
+    print("saved:", load_cities()[cfg["city"]].NAME if "city" in cfg else (cfg["lat"], cfg["lon"]))
+
+def language_of(cfg):
+    """The language of the wallpaper: the chosen one if this computer can write it."""
+    code = cfg.get("language") or system_language()
+    return LANGUAGES[code if code in LANGUAGES and can_draw(code) else "en"]
+
+def save_language(code):
+    if code not in LANGUAGES: sys.exit(f"unknown language '{code}'. choose from: {', '.join(LANGUAGES)}")
+    if not can_draw(code): sys.exit(f"this Pillow cannot join {LANGUAGES[code].name} letters: it was built without Raqm. Install your distribution's Pillow package")
+    save_cfg(lambda cfg: cfg.update(language=code))
+
+def ask_language():
+    codes = list(LANGUAGES)
+    print("Which language should the wallpaper be in?")
+    for i, c in enumerate(codes, 1): print(f"{i:3d}) {LANGUAGES[c].name}")
+    while True:
+        answer = input("1-%d: " % len(codes)).strip().lower()
+        if answer.isdecimal() and 1 <= int(answer) <= len(codes): return codes[int(answer) - 1]
+        if answer in codes: return answer
+
+def choose_language(words):
+    if len(words) > 1: sys.exit("say one language, e.g. `language ar`")
+    if not words and not sys.stdin.isatty(): sys.exit(f"say which language: {', '.join(LANGUAGES)}")
+    try: save_language(words[0].lower() if words else ask_language())
+    except (EOFError, KeyboardInterrupt): sys.exit("\ncancelled, nothing changed")
+    print("wallpaper language:", language_of(load_cfg()).name)
+
+def choose_prayer(words):
+    """`prayer egypt hanafi fajr=2 hijri=-1`: any of a method, an Asr, and corrections. Alone: show them."""
+    changes, adjust = {}, {}
+    for w in (w.lower() for w in words):
+        key, eq, n = w.partition("=")
+        if w == "auto" or w in METHODS: changes["method"] = None if w == "auto" else w
+        elif w in ("standard", "hanafi"): changes["asr"] = w
+        elif eq and key in (*PRAYERS, "sunrise", "hijri"):
+            try: adjust[key] = int(n)
+            except ValueError: sys.exit(f"'{w}': write whole minutes (days for hijri), such as fajr=2 or isha=-1")
+            if abs(adjust[key]) > (2 if key == "hijri" else 60): sys.exit(f"'{w}' is too large a correction")
+        else: sys.exit(f"unknown choice '{w}'. choose auto, standard, hanafi, a correction such as fajr=2 or hijri=-1, or a method:\n  " + ", ".join(METHODS))
+    def change(cfg):
+        cfg.update(changes)
+        if cfg.get("method", "") is None: del cfg["method"]
+        cfg["adjust"] = {k: n for k, n in {**cfg.get("adjust", {}), **adjust}.items() if n}
+        if not cfg["adjust"]: del cfg["adjust"]
+    cfg = save_cfg(change) if words else load_cfg()
+    city = match_city(cfg["city"]) if cfg.get("city") else None
+    rules = rules_for(city and city[1], cfg)
+    print(f"method: {rules.method}, {METHODS[rules.method].name}" + ("" if cfg.get("method") else " (chosen by city)" if city else " (default)"))
+    print("asr:    " + ("hanafi" if rules.hanafi else "standard"))
+    if rules.adjust: print("adjust: " + ", ".join(f"{k} {n:+d}" for k, n in rules.adjust.items()))
 
 def weather_now(cfg, args, lat, lon, now):
     """The weather to draw, or None for a clear sky without a caption."""
@@ -444,8 +455,8 @@ def switch_weather(state):
     print("weather is " + ("on. Data: MET Norway (CC BY 4.0)" if load_cfg()["weather"] else "off. Nothing is sent or fetched"))
 
 def ask_coords():
-    print("Your sky will be exact, above a generic skyline. To add your city's landmark, see CONTRIBUTING.md.")
-    print("Find the coordinates by right-clicking your city in any online map.")
+    print("Your sky will be exact, above a generic skyline. To add your city's landmark, see CONTRIBUTING.md.\n"
+          "Find the coordinates by right-clicking your city in any online map.")
     try: lat, lon = float(input("Latitude  (e.g. 30.7865): ")), float(input("Longitude (e.g. 31.0004): "))
     except ValueError: lat = lon = math.inf
     if abs(lat) <= 90 and abs(lon) <= 180: return {"lat": lat, "lon": lon}
@@ -453,14 +464,11 @@ def ask_coords():
 
 def ask_city():
     """The menu: returns what to hand to save_choice()."""
-    if not sys.stdin.isatty(): sys.exit(f"no terminal to ask in. say which city: {APP} use <city>")
-    cities = list(load_cities().items())
-    current = json.loads(CFG.read_text()).get("city") if CFG.exists() else None
+    cities, current = list(load_cities().items()), load_cfg().get("city")
     print("Which city's sky do you want?")
-    rows = -(-len(cities) // 3)                         # alphabetical down each column
-    for r in range(rows):
-        print("".join(f"{i + 1:3d}) {c.NAME + (' *' if k == current else ''):17s}"
-                      for i, (k, c) in list(enumerate(cities))[r::rows]).rstrip())
+    entries = [f"{i:3d}) {c.NAME + (' *' if k == current else ''):17s}" for i, (k, c) in enumerate(cities, 1)]
+    rows = -(-len(entries) // 3)                        # alphabetical down each column
+    for r in range(rows): print("".join(entries[r::rows]).rstrip())
     print("  0) My city is not listed" + ("        (* = now)" if current else ""))
     while True:
         answer = input("Number or name: ").strip()
@@ -476,14 +484,19 @@ def ask_city():
             print(f"I don't know '{answer}'.{did_you_mean(answer)} Pick a number, or 0 to enter coordinates.")
 
 def choose(args):
-    name = args.name or args.city
+    name = " ".join(args.words) or args.city
     if args.lat is not None or args.lon is not None:
         lat, lon = check_coords(args.lat, args.lon)
-        save_choice(lat=lat, lon=lon)
-    elif name: save_choice(city=find_city(name)[0])
+        place = {"lat": lat, "lon": lon}
+    else: place = {"city": find_city(name)[0]} if name else None
+    if args.language: save_language(args.language)
+    if place: save_choice(**place)
     else:
-        try: save_choice(**ask_city())
-        except (EOFError, KeyboardInterrupt): sys.exit("\ncancelled, nothing changed")
+        if not sys.stdin.isatty(): sys.exit(f"no terminal to ask in. say which city: {APP} use <city>")
+        try:
+            if "language" not in load_cfg(): save_language(ask_language())
+            save_choice(**ask_city())
+        except (EOFError, KeyboardInterrupt): sys.exit("\ncancelled, no city changed")
 
 def set_wallpaper(path):
     uri = path.resolve().as_uri()
@@ -491,40 +504,42 @@ def set_wallpaper(path):
         subprocess.run(["gsettings", "set", "org.gnome.desktop.background", key, uri], check=False)
     subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom"], check=False)
 
-def describe(now, lat, lon, wx=None):
-    ev = solar_events(now, lat, lon)
-    s_alt, _ = sun_pos(jd(now), lat, lon)
-    _, _, frac, wax = moon_pos(jd(now), lat, lon)
-    print(f"sun altitude {s_alt:5.1f} deg | moon {frac*100:3.0f}% {'waxing' if wax else 'waning'}")
-    if wx: print("weather: " + (wx.label if wx.temp is None else f"{wx.label}, {round(wx.temp)}°C") + " (MET Norway)")
-    nxt = next_prayer(now, lat, lon)
-    print(f"  {'Sunrise':8s} {fmt12(ev['sunrise']) if ev['sunrise'] else '--'}")
-    for k in ("fajr", "dhuhr", "asr", "maghrib", "isha"):
-        t = ev[k]; mark = ""
-        if nxt and nxt[0].lower() == k:
-            m = int((nxt[1] - now).total_seconds() // 60)
-            mark = f"  <- next, in {m // 60}h {m % 60:02d}m"
-        print(f"  {k.capitalize():8s} {fmt12(t) if t else '--'}{mark}")
+def describe(now, lat, lon, wx, rules):
+    lang = LANGUAGES["en"]                              # the chosen language is only for the wallpaper
+    ev, nxt = solar_events(now, lat, lon, rules), next_prayer(now, lat, lon, rules)
+    day, month, year = hijri(now, rules)
+    if month: print(lang.date(day, month, year))
+    if wx: print(lang.weather(wx) + " (MET Norway)")
+    for k in ("fajr", "sunrise", *PRAYERS[1:]):
+        mark = f"  <- {lang.left(minutes_to(nxt[1], now))}" if nxt and nxt[0] == k else ""
+        print(f"  {lang.prayers[k]:8s} {lang.time(ev[k]) if ev[k] else '--'}{mark}")
 
 def main():
     p = argparse.ArgumentParser(prog=APP, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview", "weather"], nargs="?", default="use",
+    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview", "weather", "language", "prayer"], nargs="?", default="use",
                    help="without a command: pick your city from a list")
-    p.add_argument("name", nargs="?", help="city, for `use` (leave it out to pick from a list); on or off, for `weather`")
+    p.add_argument("words", nargs="*", help="`use` CITY, `weather` on|off, `language` en|ar, `prayer` METHOD hanafi fajr=2; "
+                   "leave them out to be asked, or to see the present choice")
     p.add_argument("--city", help="override the saved city"); p.add_argument("--lat", type=float); p.add_argument("--lon", type=float)
     p.add_argument("--at", help="pretend it is this local time in the city, e.g. 2026-12-14T18:05")
     p.add_argument("--out", help="output image for `preview`")
     p.add_argument("--weather", choices=weather.EXAMPLES, help="pretend this weather, for `preview`")
+    p.add_argument("--language", choices=LANGUAGES, help="language of the wallpaper, for `use` (saved) and `preview`")
     p.add_argument("--size", help="e.g. 2560x1440 (default 1920x1080)")
-    a = p.parse_args()
+    a = p.parse_intermixed_args()
+    if a.command == "language": choose_language(a.words); return
+    if a.command == "prayer":
+        if a.city or a.lat is not None or a.lon is not None: p.error("`prayer` is for the saved city; for another one use: times --city NAME")
+        choose_prayer(a.words); return
     if a.command == "weather":
-        if a.name not in (None, "on", "off"): p.error("say `weather on` or `weather off`")
-        switch_weather(a.name); return
-    if a.name and a.command != "use": p.error("a city name goes with `use`; otherwise write --city NAME")
+        if a.words not in ([], ["on"], ["off"]): p.error("say `weather on` or `weather off`")
+        switch_weather("".join(a.words)); return
+    if a.words and a.command != "use": p.error("a city name goes with `use`; otherwise write --city NAME")
     if a.command == "cities":
         for k, c in load_cities().items(): print(f"{k:14s} {c.NAME}")
         return
     if a.command == "use": choose(a); return
+    if a.command == "times" and a.language: p.error("--language is for the wallpaper; `times` is always in English")
     OUT.mkdir(parents=True, exist_ok=True)
     while True:
         stamp = cfg_stamp()
@@ -533,12 +548,13 @@ def main():
         w, h = map(int, (a.size or cfg["size"]).lower().split("x"))
         now = datetime.fromisoformat(a.at) if a.at else datetime.now(timezone.utc)
         now = now.replace(tzinfo=tz) if a.at and tz else now.astimezone(tz)
+        lang, rules = language_of({**cfg, "language": a.language or cfg.get("language")}), rules_for(city, cfg)
         wx = weather_now(cfg, a, lat, lon, now)
-        if a.command == "times": describe(now, lat, lon, wx); return
+        if a.command == "times": describe(now, lat, lon, wx, rules); return
         if a.command == "preview":
-            out = Path(a.out or OUT / "preview.png"); render(now, lat, lon, w, h, city, wx).save(out); print(out); return
+            out = Path(a.out or OUT / "preview.png"); render(now, lat, lon, w, h, city, wx, lang.code, rules).save(out); print(out); return
         f = OUT / f"sky-{time.time_ns()}.png"             # new name so GNOME reloads it
-        render(now, lat, lon, w, h, city, wx).save(f)
+        render(now, lat, lon, w, h, city, wx, lang.code, rules).save(f)
         set_wallpaper(f)
         for old in OUT.glob("sky-*.png"):
             if old != f: old.unlink(missing_ok=True)

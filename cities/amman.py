@@ -2,6 +2,7 @@
 import math, random
 
 NAME, LAT, LON, TZ = "Amman", 31.9454, 35.9284, "Asia/Amman"
+NAME_AR, METHOD = "عمّان", "jordan"
 
 STONE = (240, 226, 198)
 OLD = (232, 204, 156)

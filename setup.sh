@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install skyline-wallpaper for the current user.
-#   ./setup.sh                          asks which city you want
+#   ./setup.sh                          asks for your city, and the first time for the language
 #   ./setup.sh --city cairo             no questions
+#   ./setup.sh --city cairo --language ar
 #   ./setup.sh --lat 30.79 --lon 31.0   any place on Earth, with a generic skyline
 #   ./setup.sh --uninstall              remove it and restore your old wallpaper
 set -euo pipefail
@@ -35,26 +36,27 @@ uninstall() {
     fi
     rm -f "$UNIT" "$BIN" "$CONF/config.json" "$CONF/previous-wallpaper" "$CACHE"/sky-*.png "$CACHE"/weather_*.{json,tmp} "$CACHE/preview.png"
     rm -rf "$DEST/cities" "$DEST/__pycache__"
-    rm -f "$DEST/skyline_wallpaper.py" "$DEST"/{scene,sky,weather}.py "$DEST"/stars.{csv,LICENSE}
+    rm -f "$DEST/skyline_wallpaper.py" "$DEST"/{scene,sky,weather,prayer,words}.py "$DEST"/stars.{csv,LICENSE}
     rmdir "$DEST" "$CONF" "$CACHE" 2>/dev/null || true
     systemctl --user daemon-reload || true
     say "Removed.$restored"
     exit 0
 }
 
-CHOICE=() LAT="" LON=""
+CHOICE=() SPEAK=() LAT="" LON=""
 while (($#)); do
     case "$1" in
         --city) CHOICE=("${2:?--city needs a name}"); shift 2 ;;
+        --language) SPEAK=(--language "${2:?--language needs en or ar}"); shift 2 ;;
         --lat) LAT="${2:?--lat needs a number}"; shift 2 ;;
         --lon) LON="${2:?--lon needs a number}"; shift 2 ;;
         --uninstall) uninstall ;;
-        -h|--help) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 0 ;;
         *) die "unknown option $1 (try --help)" ;;
     esac
 done
 if [[ -n "$LAT$LON" ]]; then
-    CHOICE=("--lat=${LAT:?--lat is missing}" "--lon=${LON:?--lon is missing}")
+    SPEAK+=("--lat=${LAT:?--lat is missing}" "--lon=${LON:?--lon is missing}")
 fi
 
 # ---- requirements ----
@@ -78,7 +80,7 @@ fi
 export PYTHONDONTWRITEBYTECODE=1
 
 # ---- which city? (asks with a menu when none was given) ----
-"$PY" "$SRC/skyline_wallpaper.py" use "${CHOICE[@]}"
+"$PY" "$SRC/skyline_wallpaper.py" use "${CHOICE[@]}" "${SPEAK[@]}"
 
 # ---- install ----
 if [[ ! -f "$CONF/previous-wallpaper" ]]; then       # remembered once, for --uninstall
@@ -88,7 +90,7 @@ if [[ ! -f "$CONF/previous-wallpaper" ]]; then       # remembered once, for --un
 fi
 mkdir -p "$DEST/cities" "$(dirname "$BIN")" "$(dirname "$UNIT")"
 rm -f "$DEST"/cities/*.py
-install -m 644 "$SRC"/{scene,sky,weather}.py "$SRC"/stars.{csv,LICENSE} "$DEST/"
+install -m 644 "$SRC"/{scene,sky,weather,prayer,words}.py "$SRC"/stars.{csv,LICENSE} "$DEST/"
 install -m 755 "$SRC/skyline_wallpaper.py" "$DEST/"
 install -m 644 "$SRC"/cities/*.py "$DEST/cities/"
 printf '#!/bin/sh\nexec "%s" "%s/skyline_wallpaper.py" "$@"\n' "$PY" "$DEST" > "$BIN"
@@ -115,5 +117,6 @@ systemctl --user restart "$APP" || die "could not start the $APP service"
 say "Done. Your wallpaper now follows the real sky and starts by itself when you log in."
 echo "  change city:  $APP     (pick from the list)"
 echo "  prayer times: $APP times"
+echo "  language:     $APP language     (of the wallpaper: English or Arabic)"
 echo "  remove:       ./setup.sh --uninstall"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "  note: ~/.local/bin is not on your PATH yet; log out and in, or use $BIN" ;; esac

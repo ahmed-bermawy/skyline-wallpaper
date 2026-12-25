@@ -3,6 +3,7 @@ import random
 from cities.cairo import LIMESTONE, camel, pyramid, sphinx
 
 NAME, LAT, LON, TZ = "Giza", 29.9870, 31.2118, "Africa/Cairo"
+NAME_AR, METHOD = "الجيزة", "egypt"
 ALIASES = ("pyramids",)
 
 SAND = (232, 198, 146)
