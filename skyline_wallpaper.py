@@ -126,6 +126,17 @@ def soft_glow(size, center, radius, color, strength, squash=1.0):
         gd.ellipse([cx - rr, cy - rr * squash, cx + rr, cy + rr * squash], fill=tuple(min(255, int(c * k)) for c in color))
     return g.filter(ImageFilter.GaussianBlur(5)).resize(size, Image.BILINEAR)
 
+def shade_moon(img, place, seen, texts):
+    """Darken the moon softly behind the texts, given as (place, words, font options), that stand in front of it.
+    `seen` is a mask of the part of its disc that nothing hides, and `place` the corner of that mask in the picture."""
+    H = img.height
+    for (x, y), text, how in texts:
+        mask = Image.new("L", seen.size, 0)
+        ImageDraw.Draw(mask).text((x - place[0], y - place[1]), text, fill=255, stroke_width=max(1, round(H * 0.006)), stroke_fill=255, **how)
+        if not mask.getbbox(): continue
+        mask = mask.filter(ImageFilter.GaussianBlur(H * 0.003)).point(lambda v: int(v * 0.8))
+        img.paste((20, 12, 30), place, ImageChops.multiply(mask, seen))
+
 def dune(w, h, y0, amp, seed, phase=0.0):
     rnd = random.Random(seed)
     waves = [(rnd.uniform(0.6, 2.2), rnd.uniform(0, 6.28), rnd.uniform(0.4, 1)) for _ in range(3)]
@@ -224,6 +235,9 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         mask = ImageChops.multiply(mask, disc)
         layer.paste((250, 247, 228, 255), (0, 0), mask)
         img.paste(layer, (int(mx - c), int(my - c)), layer)
+        m_disc = disc.crop(disc.getbbox())              # the disc alone, and its box in the picture
+        m_x, m_y = int(mx - c) + c - r, int(my - c) + c - r
+        m_box = m_x, m_y, m_x + m_disc.width, m_y + m_disc.height
 
     # sun disc
     if s_alt > -1.5 and gloom < 0.6:
@@ -238,6 +252,8 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
     if wx:
         sky.draw_clouds(img, wx, now.timestamp() / 60, s_alt, horizon)
         if wx.thunder: sky.draw_bolt(img, int(now.timestamp() // 60), horizon)
+
+    if moon: open_moon = img.crop(m_box)                # to see later what the city hides of it
 
     # land: landmark + three dune layers tinted by the sky
     far = lerp(hor, (14, 24, 44), 0.55 + 0.25 * (1 - min(1, max(0, (s_alt + 6) / 30))))
@@ -266,6 +282,11 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         d.polygon(dune(W, H, horizon + H * 0.07, H * 0.02, 11, 1.2), fill=mid)
         d.polygon(dune(W, H, horizon + H * 0.15, H * 0.03, 19, 2.4), fill=near)
 
+    if moon:
+        hidden = ImageChops.difference(open_moon, img.crop(m_box))
+        for beam in scene.beams:                        # the moon shines through a beam of light
+            ImageDraw.Draw(hidden).polygon([(int(x) - m_x, int(y) - m_y) for x, y in beam], fill=(0, 0, 0))
+        m_seen = ImageChops.subtract(m_disc, hidden.convert("L").point(lambda v: 255 * (v > 0)))
     towers = decorations.towers(open_sky, decorations.upper_part(img), scene.beams) if festive else []
 
     if wx and wx.kind: sky.draw_weather(img, wx, int(now.timestamp() // 60), s_alt, horizon)
@@ -297,8 +318,9 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
     # the five prayers, each placed where the sun is at that time
     nxt = next_prayer(now, lat, lon, rules)
     f_n, f_t, f_s = font(int(em * 0.021), True, code), font(int(em * 0.018), False, code), font(int(em * 0.015), False, code)
+    texts = []                                          # written last, so that no shade falls on another text
     def say(x, y, text, f, fill, anchor="mm", halo=3, shade=100):
-        ov.text((x, y), text, font=f, fill=fill, anchor=anchor, stroke_width=halo, stroke_fill=(20, 12, 30, shade), **way)
+        texts.append(((x, y), text, dict(font=f, anchor=anchor, **way), dict(fill=fill, stroke_width=halo, stroke_fill=(20, 12, 30, shade))))
     span = max(1, (ss - sr).total_seconds()) if sr and ss else 1
     dip = math.asin((H * 0.96 - horizon) / ry)          # lowest point of the path that leaves room for its label
     for key in PRAYERS:
@@ -337,6 +359,8 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         say(cxx, y0, lang.prayers[key], f_n, (255, 215, 150, 255) if hot else (255, 255, 255, 215), halo=0)
         say(cxx, y0 + H * 0.028, lang.time(t) if t else "--", f_t, (255, 255, 255, 235), halo=0)
         if hot: say(cxx, y0 + H * 0.054, lang.left(minutes_to(nxt[1], now)), f_s, (255, 215, 150, 235), halo=0)
+    if moon: shade_moon(img, m_box[:2], m_seen, [(xy, text, how) for xy, text, how, _ in texts])
+    for xy, text, how, look in texts: ov.text(xy, text, **how, **look)
     return img.resize((w, h), Image.LANCZOS)
 
 def minutes_to(t, now):
