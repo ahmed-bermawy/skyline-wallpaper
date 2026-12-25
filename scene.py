@@ -15,7 +15,7 @@ def lerp(a, b, t):
 
 
 class Scene:
-    def __init__(self, img, W, H, horizon, hor, sun_x, sun_alt, shade, lit, cap, sun_left):
+    def __init__(self, img, W, H, horizon, hor, sun_x, sun_alt, shade, lit, cap, sun_left, gloom=0.0):
         self.img, self.W, self.H, self.horizon = img, W, H, horizon
         self.hor, self.sun_x, self.sun_alt = hor, sun_x, sun_alt
         self.shade, self.lit, self.cap, self.sun_left = shade, lit, cap, sun_left
@@ -25,6 +25,7 @@ class Scene:
         self.sky = img.getpixel((W // 3, max(0, int(horizon - 0.05 * H))))    # seen through openings
         self.day = max(0.0, min(1.0, (sun_alt + 4) / 14))      # 0 at night .. 1 in full sun
         self.night = max(0.0, min(1.0, (2 - sun_alt) / 8))     # how strongly lamps glow
+        self.gloom = gloom                                     # 0 clear .. 1 under dark clouds
         self.painted, self.haze, self.flood = False, 0.0, 0.0
         self.d = ImageDraw.Draw(img, "RGBA")
 
@@ -238,6 +239,9 @@ class Scene:
                 t = (alt - a0) / (a1 - a0)
                 light = [p + (q - p) * t for p, q in zip(l0, l1)]
                 break
+        if self.gloom:                                         # greyer, darker light without the sun
+            grey = sum(light) / 3 * 0.68
+            light = [p + (grey - p) * self.gloom for p in light]
         seen = [c * k for c, k in zip(color, light)]
         if self.flood and self.night:                          # warm floodlights on a monument
             seen = lerp(seen, [c * k for c, k in zip(color, (1.0, 0.80, 0.54))], self.flood * self.night)
@@ -288,7 +292,7 @@ class Scene:
             light = rnd.random() < 0.55
             self.line([(x, y), (x + w, y)], 0.3 + 0.35 * k,
                       lerp(self.hor, (255, 255, 255), 0.35) + (62,) if light else (14, 24, 48, 46))
-        if -4 < self.sun_alt < 22:                             # broken glitter under a low sun
+        if -4 < self.sun_alt < 22 and self.gloom < 0.4:        # broken glitter under a low sun
             for i in range(60):
                 k = i / 60
                 x, w = self.sun_x / u + rnd.gauss(0, 5 + 16 * k), rnd.uniform(3, 9) * (0.6 + k)

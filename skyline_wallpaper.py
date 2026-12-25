@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """skyline-wallpaper: a live sky wallpaper for GNOME, with your city's skyline.
 
-Draws the real sky for your city (sun, moon phase, stars, twilight colours) once a
-minute and sets it as the desktop wallpaper. Also shows sun and prayer times.
-Python + Pillow only, no network, no tracking.
+Draws the real sky for your city (sun, moon phase, stars, planets, weather, twilight
+colours) once a minute and sets it as the desktop wallpaper. Also shows sun and prayer
+times. Python + Pillow only. The weather is its only use of the network, and
+`weather off` stops it.
 """
 import argparse, difflib, functools, importlib, json, math, os, random, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+import sky, weather
 from scene import Scene, lerp
 
 APP = "skyline-wallpaper"
@@ -122,20 +124,12 @@ def sky_stops(alt):
             t = t * t * (3 - 2 * t)                      # smoothstep: slower, softer transitions
             return [lerp(c0, c1, t) for c0, c1 in zip(s0, s1)]
     return SKY[-1][1]
-def sky_colors(alt):
-    s = sky_stops(alt)
-    return s[0], s[-1]
 def sky_at(stops, t):
     for (t0, t1), (c0, c1) in zip(zip(STOP_T, STOP_T[1:]), zip(stops, stops[1:])):
         if t <= t1:
             u = (t - t0) / (t1 - t0)
             return lerp(c0, c1, u * u * (3 - 2 * u))
     return stops[-1]
-
-def project(alt, az, w, h, horizon):
-    x = (az - 180) / 130 * (w / 2) + w / 2          # facing south, east on the left
-    y = horizon - alt / 90 * horizon * 0.95
-    return x, y
 
 FONT = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
 FONT_B = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
@@ -200,7 +194,8 @@ def next_prayer(now, lat, lon):
     t, name = min(times)
     return name, t
 
-def render(now, lat, lon, w=1920, h=1080, city=None):
+def render(now, lat, lon, w=1920, h=1080, city=None, wx=None):
+    """The picture for one moment. `wx` is a weather.Weather; None leaves the sky clear."""
     S = 2
     W, H = w * S, h * S
     j = jd(now)
@@ -208,10 +203,14 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
     m_alt, m_az, m_frac, waxing = moon_pos(j, lat, lon)
     ev = solar_events(now, lat, lon)
     horizon = int(H * 0.76)
-    zen, hor = sky_colors(s_alt)
+    gloom = sky.gloom_of(wx)
 
     # sky gradient
     stops = sky_stops(s_alt)
+    if gloom:                                           # no sunset colours through a grey sky
+        light, dark = sky.cloud_colors(s_alt, 1)
+        stops = [lerp(c, lerp(dark, light, 0.35 + 0.65 * v), 0.85 * min(1, gloom * 1.4)) for c, v in zip(stops, STOP_T)]
+    hor = stops[-1]
     col = Image.new("RGB", (1, horizon))
     for y in range(horizon):
         col.putpixel((0, y), sky_at(stops, y / horizon))
@@ -232,7 +231,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
     # light of the sun: a wide warm bloom hugging the horizon when low, a pale halo when high
     if s_alt > -14:
         low = max(0.0, min(1.0, 1 - s_alt / 25))              # 1 at the horizon .. 0 when high
-        fade = 1.0 if s_alt > -2 else max(0.0, 1 + (s_alt + 2) / 12)
+        fade = (1.0 if s_alt > -2 else max(0.0, 1 + (s_alt + 2) / 12)) * (1 - 0.85 * gloom)
         gy = min(sy, horizon)
         # 1. broad horizon wash, spreads sideways and tints the whole low sky
         img = ImageChops.add(img, soft_glow((W, H), (sx, horizon), W * (0.30 + 0.35 * low), lerp((255, 214, 170), (255, 120, 60), low), 0.34 * fade * (0.15 + 0.85 * low ** 1.6), 0.45))
@@ -244,19 +243,13 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
     d = ImageDraw.Draw(img, "RGBA")
     # stars
     night = min(1.0, max(0.0, (-s_alt - 4) / 12))
-    if night > 0:
-        rnd = random.Random(42)
-        for _ in range(520):
-            x, y = rnd.uniform(0, W), rnd.uniform(0, horizon * 0.95)
-            fade = min(1.0, (horizon - y) / (horizon * 0.35))
-            size = rnd.choice([1, 1, 2, 2, 3])
-            a = int(255 * rnd.uniform(0.3, 1.0) * night * fade)
-            d.ellipse([x, y, x + size, y + size], fill=(255, 255, 255, a))
+    sky.draw_stars(img, j, s_alt, horizon, lambda ra, dec: alt_az(ra, dec, j, lat, lon))
 
     # moon with real phase
-    if m_alt > -3:
-        mx = min(max((m_az - 180) / 120 * (W / 2) + W / 2, W * 0.08), W * 0.92)
-        my = min(horizon - max(m_alt, 3) / 90 * horizon * 0.9, horizon - 20)
+    if m_alt > -3 and gloom < 0.6:
+        # among the stars, but kept on the screen when it stands behind the viewer
+        mx, my = sky.project(max(m_alt, 3), m_az, W, horizon) or (W if m_az > 180 else 0, horizon * 0.4)
+        mx, my = min(max(mx, W * 0.08), W * 0.92), min(max(my, H * 0.09), horizon - 20)
         r = int(H * 0.034)
         c = r * 3
         layer = Image.new("RGBA", (c * 2, c * 2), (0, 0, 0, 0))
@@ -277,7 +270,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
         img.paste(layer, (int(mx - c), int(my - c)), layer)
 
     # sun disc
-    if s_alt > -1.5:
+    if s_alt > -1.5 and gloom < 0.6:
         r = int(H * 0.036)
         disc = Image.new("RGBA", (r * 8, r * 8), (0, 0, 0, 0))
         dd = ImageDraw.Draw(disc)
@@ -285,6 +278,10 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
             dd.ellipse([r * 4 - r * k, r * 4 - r * k, r * 4 + r * k, r * 4 + r * k], fill=(255, 232, 180, a))
         dd.ellipse([r * 3, r * 3, r * 5, r * 5], fill=lerp((255, 244, 205), (255, 170, 90), max(0.0, min(1.0, 1 - s_alt / 12))) + (255,))
         img.paste(disc, (int(sx - r * 4), int(sy - r * 4)), disc)
+
+    if wx:
+        sky.draw_clouds(img, wx, now.timestamp() / 60, s_alt, horizon)
+        if wx.thunder: sky.draw_bolt(img, int(now.timestamp() // 60), horizon)
 
     # land: landmark + three dune layers tinted by the sky
     far = lerp(hor, (14, 24, 44), 0.55 + 0.25 * (1 - min(1, max(0, (s_alt + 6) / 30))))
@@ -296,7 +293,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
     mid = lerp(far, (8, 14, 28), 0.5)
     near = lerp(far, (6, 10, 20), 0.8)
     d = ImageDraw.Draw(img, "RGBA")
-    scene = Scene(img, W, H, horizon, hor, sx, s_alt, far_shade, far_lit, far_cap, sun_left)
+    scene = Scene(img, W, H, horizon, hor, sx, s_alt, far_shade, far_lit, far_cap, sun_left, gloom)
     if hasattr(city, "paint"):                          # a full scene: the city paints its own ground too
         scene.start_painting()
         city.paint(scene)
@@ -309,6 +306,8 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
             d = ImageDraw.Draw(img, "RGBA")
         d.polygon(dune(W, H, horizon + H * 0.07, H * 0.02, 11, 1.2), fill=mid)
         d.polygon(dune(W, H, horizon + H * 0.15, H * 0.03, 19, 2.4), fill=near)
+
+    if wx and wx.kind: sky.draw_weather(img, wx, int(now.timestamp() // 60), s_alt, horizon)
 
     # full dotted sun path (dips below the horizon so Fajr and Isha sit on it)
     ov = ImageDraw.Draw(img, "RGBA")
@@ -341,6 +340,10 @@ def render(now, lat, lon, w=1920, h=1080, city=None):
             tx, ty, anc = px + side * (r + 16), py - H * 0.012, ("rm" if side < 0 else "lm")
         ov.text((tx, ty), name, font=f_n, fill=(255, 255, 255, 250), anchor=anc, stroke_width=3, stroke_fill=(20, 12, 30, 110))
         ov.text((tx, ty + H * 0.026), fmt12(t), font=f_t, fill=(255, 255, 255, 235), anchor=anc, stroke_width=3, stroke_fill=(20, 12, 30, 100))
+
+    if wx:
+        text = wx.label if wx.temp is None else f"{round(wx.temp)}° {wx.label}"
+        ov.text((cx, H * 0.06), text, font=f_t, fill=(255, 255, 255, 225), anchor="mm", stroke_width=3, stroke_fill=(20, 12, 30, 100))
 
     # sunrise point (Maghrib already marks sunset)
     if sr:
@@ -401,7 +404,7 @@ def location(cfg, args):
 
 # ---------- CLI ----------
 def load_cfg():
-    cfg = {"interval": 60, "size": "1920x1080"}
+    cfg = {"interval": 60, "size": "1920x1080", "weather": True}
     if CFG.exists(): cfg.update(json.loads(CFG.read_text()))
     return cfg
 
@@ -413,16 +416,32 @@ def wait_for_redraw(seconds, stamp):
     end = time.monotonic() + seconds
     while time.monotonic() < end and cfg_stamp() == stamp: time.sleep(1)
 
-def save_choice(**choice):
-    """Remember city=KEY, or lat= and lon=. A running wallpaper notices by itself."""
+def save_cfg(change):
+    """Write the settings back. A running wallpaper notices by itself."""
     cfg = json.loads(CFG.read_text()) if CFG.exists() else {}
-    for k in ("city", "lat", "lon"): cfg.pop(k, None)
-    cfg.update(choice)
+    change(cfg)
     CFG.parent.mkdir(parents=True, exist_ok=True)
     tmp = CFG.with_suffix(".tmp")
     tmp.write_text(json.dumps(cfg, indent=2) + "\n")
     tmp.replace(CFG)                                    # atomic: a running wallpaper may read it any time
+    return cfg
+
+def save_choice(**choice):
+    """Remember city=KEY, or lat= and lon=."""
+    def change(cfg):
+        for k in ("city", "lat", "lon"): cfg.pop(k, None)
+        cfg.update(choice)
+    cfg = save_cfg(change)
     print(f"saved: {cfg.get('city') or (cfg['lat'], cfg['lon'])}")
+
+def weather_now(cfg, args, lat, lon, now):
+    """The weather to draw, or None for a clear sky without a caption."""
+    if args.weather: return weather.EXAMPLES[args.weather]
+    return weather.current(OUT, lat, lon, now) if cfg["weather"] else None
+
+def switch_weather(state):
+    if state: save_cfg(lambda cfg: cfg.update(weather=state == "on"))
+    print("weather is " + ("on. Data: MET Norway (CC BY 4.0)" if load_cfg()["weather"] else "off. Nothing is sent or fetched"))
 
 def ask_coords():
     print("Your sky will be exact, above a generic skyline. To add your city's landmark, see CONTRIBUTING.md.")
@@ -472,11 +491,12 @@ def set_wallpaper(path):
         subprocess.run(["gsettings", "set", "org.gnome.desktop.background", key, uri], check=False)
     subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom"], check=False)
 
-def describe(now, lat, lon):
+def describe(now, lat, lon, wx=None):
     ev = solar_events(now, lat, lon)
     s_alt, _ = sun_pos(jd(now), lat, lon)
     _, _, frac, wax = moon_pos(jd(now), lat, lon)
     print(f"sun altitude {s_alt:5.1f} deg | moon {frac*100:3.0f}% {'waxing' if wax else 'waning'}")
+    if wx: print("weather: " + (wx.label if wx.temp is None else f"{wx.label}, {round(wx.temp)}°C") + " (MET Norway)")
     nxt = next_prayer(now, lat, lon)
     print(f"  {'Sunrise':8s} {fmt12(ev['sunrise']) if ev['sunrise'] else '--'}")
     for k in ("fajr", "dhuhr", "asr", "maghrib", "isha"):
@@ -488,14 +508,18 @@ def describe(now, lat, lon):
 
 def main():
     p = argparse.ArgumentParser(prog=APP, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview"], nargs="?", default="use",
+    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview", "weather"], nargs="?", default="use",
                    help="without a command: pick your city from a list")
-    p.add_argument("name", nargs="?", help="city, for `use`; leave it out to pick from a list")
+    p.add_argument("name", nargs="?", help="city, for `use` (leave it out to pick from a list); on or off, for `weather`")
     p.add_argument("--city", help="override the saved city"); p.add_argument("--lat", type=float); p.add_argument("--lon", type=float)
     p.add_argument("--at", help="pretend it is this local time in the city, e.g. 2026-12-14T18:05")
     p.add_argument("--out", help="output image for `preview`")
+    p.add_argument("--weather", choices=weather.EXAMPLES, help="pretend this weather, for `preview`")
     p.add_argument("--size", help="e.g. 2560x1440 (default 1920x1080)")
     a = p.parse_args()
+    if a.command == "weather":
+        if a.name not in (None, "on", "off"): p.error("say `weather on` or `weather off`")
+        switch_weather(a.name); return
     if a.name and a.command != "use": p.error("a city name goes with `use`; otherwise write --city NAME")
     if a.command == "cities":
         for k, c in load_cities().items(): print(f"{k:14s} {c.NAME}")
@@ -509,11 +533,12 @@ def main():
         w, h = map(int, (a.size or cfg["size"]).lower().split("x"))
         now = datetime.fromisoformat(a.at) if a.at else datetime.now(timezone.utc)
         now = now.replace(tzinfo=tz) if a.at and tz else now.astimezone(tz)
-        if a.command == "times": describe(now, lat, lon); return
+        wx = weather_now(cfg, a, lat, lon, now)
+        if a.command == "times": describe(now, lat, lon, wx); return
         if a.command == "preview":
-            out = Path(a.out or OUT / "preview.png"); render(now, lat, lon, w, h, city).save(out); print(out); return
+            out = Path(a.out or OUT / "preview.png"); render(now, lat, lon, w, h, city, wx).save(out); print(out); return
         f = OUT / f"sky-{time.time_ns()}.png"             # new name so GNOME reloads it
-        render(now, lat, lon, w, h, city).save(f)
+        render(now, lat, lon, w, h, city, wx).save(f)
         set_wallpaper(f)
         for old in OUT.glob("sky-*.png"):
             if old != f: old.unlink(missing_ok=True)
