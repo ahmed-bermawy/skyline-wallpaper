@@ -39,13 +39,13 @@ Needs GNOME (the default on Ubuntu and Fedora), systemd and Python 3.9+.
 
 | | Each with its own landmarks |
 |---|---|
-| Egypt | Cairo, Giza, Alexandria, Tanta, Mansoura, Port Said, Luxor, Aswan |
+| Egypt | Cairo, Giza, Alexandria, Tanta, Mansoura, Zagazig, Port Said, Luxor, Aswan |
 | Arabian Peninsula | Mecca, Medina, Riyadh, Kuwait City, Manama, Doha, Abu Dhabi, Dubai, Muscat, Sanaa |
 | Levant and Iraq | Jerusalem, Amman, Beirut, Damascus, Baghdad |
 | Türkiye and Iran | Istanbul, Tehran |
 | Morocco | Casablanca |
 | Asia | Jakarta, Tokyo |
-| Europe | London, Paris |
+| Europe | London, Paris, Berlin, Hamburg, Oslo, Moscow |
 | America | New York |
 
 **Your city is not here?** Choose `0` in the setup and enter its coordinates: the sky is
