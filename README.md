@@ -21,6 +21,15 @@ The weather is the only thing that uses the network. About every half hour, the 
 Norwegian Meteorological Institute for the forecast at your city's coordinates, rounded to
 0.1 degree (about 10 km). No name, account or exact location is sent. `skyline-wallpaper weather off` stops it completely.
 
+## Ramadan and Eid
+
+![Cairo on a Ramadan night, and on Eid with an Arabic greeting](preview/ramadan-eid.jpg)
+
+In Ramadan, lanterns and strings of lights hang above every city, and glow after sunset. On Eid al-Fitr
+(1 to 3 Shawwal) and Eid al-Adha (10 to 13 Dhu al-Hijjah) there are flags, stars and a greeting in the wallpaper's language.
+They follow the Hijri date on the wallpaper, so `skyline-wallpaper prayer hijri=-1` moves them too.
+`skyline-wallpaper decorations off` removes them.
+
 ## Install
 
 ```bash
@@ -63,6 +72,7 @@ skyline-wallpaper language ar        # Arabic wallpaper; `language en` for Engli
 skyline-wallpaper prayer             # see or change how prayer times are calculated
 skyline-wallpaper notify on          # a desktop notification at each prayer time; `off` stops it
 skyline-wallpaper weather off        # clear skies and no network; `on` brings it back
+skyline-wallpaper decorations off    # no lanterns in Ramadan or flags on Eid; `on` brings them back
 skyline-wallpaper preview --city mecca --at 2026-12-14T17:00 --out mecca.png
 skyline-wallpaper preview --city london --weather rain --out rain.png
 ./setup.sh --uninstall               # remove it and restore your old wallpaper

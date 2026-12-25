@@ -11,6 +11,7 @@ class Language:
     prayers = {"fajr": "Fajr", "sunrise": "Sunrise", "dhuhr": "Dhuhr", "asr": "Asr", "maghrib": "Maghrib", "isha": "Isha"}
     months = ("Muharram", "Safar", "Rabi I", "Rabi II", "Jumada I", "Jumada II",
               "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhu al-Qadah", "Dhu al-Hijjah")
+    eid = "Eid Mubarak"
 
     def time(self, t): return t.strftime("%I:%M %p").lstrip("0")
     def left(self, minutes): return f"in {minutes // 60}h {minutes % 60:02d}m" if minutes >= 60 else f"in {minutes} min"
@@ -22,6 +23,7 @@ class Arabic(Language):
     prayers = {"fajr": "الفجر", "sunrise": "الشروق", "dhuhr": "الظهر", "asr": "العصر", "maghrib": "المغرب", "isha": "العشاء"}
     months = ("محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
               "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة")
+    eid = "عيد مبارك"
     sky = {"Clear": "صافٍ", "Mostly clear": "صافٍ غالبًا", "Partly cloudy": "غائم جزئيًا", "Cloudy": "غائم", "Fog": "ضباب",
            "Light rain": "مطر خفيف", "Rain": "مطر", "Heavy rain": "مطر غزير", "Thunderstorm": "عاصفة رعدية",
            "Light snow": "ثلج خفيف", "Snow": "ثلج", "Heavy snow": "ثلج كثيف",
