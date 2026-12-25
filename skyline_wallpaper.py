@@ -137,6 +137,19 @@ def shade_moon(img, place, seen, texts):
         mask = mask.filter(ImageFilter.GaussianBlur(H * 0.003)).point(lambda v: int(v * 0.8))
         img.paste((20, 12, 30), place, ImageChops.multiply(mask, seen))
 
+def shade_snow(img, texts, land=None):
+    """Darken what is bright behind the texts, just enough to read them. `land` is a mask of where to do so (None: everywhere)."""
+    enough, d = 105, ImageDraw.Draw(img)                # white letters are easy to read on this grey
+    need = lambda v: max(0.0, (v - enough) / (v - 15)) / 0.8 if v > enough else 0.0      # shade_moon() paints 0.8 of it
+    room = round(img.height * 0.016)
+    for (x, y), text, how in texts:
+        a, b, c, e = d.textbbox((x, y), text, **how)
+        place = max(0, int(a) - room), max(0, int(b) - room)
+        box = img.crop((*place, min(img.width, int(c) + room), min(img.height, int(e) + room)))
+        seen = box.convert("L").point(lambda v: min(255, round(255 * need(v))))
+        if land: seen = ImageChops.multiply(seen, land.crop((*place, place[0] + box.width, place[1] + box.height)))
+        shade_moon(img, place, seen, [((x, y), text, how)])
+
 def dune(w, h, y0, amp, seed, phase=0.0):
     rnd = random.Random(seed)
     waves = [(rnd.uniform(0.6, 2.2), rnd.uniform(0, 6.28), rnd.uniform(0.4, 1)) for _ in range(3)]
@@ -147,12 +160,13 @@ def dune(w, h, y0, amp, seed, phase=0.0):
         pts.append((x, yy))
     return pts + [(w, h), (0, h)]
 
-def city_blocks(d, w, horizon, col, seed=7):
+def city_blocks(d, w, horizon, col, white, snow, seed=7):
     rnd = random.Random(seed)
     x = 0
     while x < w:
         bw = rnd.choice([30, 44, 60, 80]); bh = rnd.choice([0, 6, 14, 26, 48, 80, 20])
         if bh: d.rectangle([x, horizon - bh, x + bw, horizon + 2], fill=col)
+        if bh and snow: d.rectangle([x, horizon - bh, x + bw, horizon - bh + 2 + 6 * snow], fill=white)
         x += bw + rnd.choice([0, 0, 6, 14])
 
 def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=None, decorated=True):
@@ -268,20 +282,23 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
     hijri_day, month, year = hijri(now, rules)
     festive = decorations.season(hijri_day, month) if decorated else None
     open_sky = decorations.upper_part(img) if festive else None     # to see later how far the city reaches up
-    scene = Scene(img, W, H, horizon, hor, sx, s_alt, far_shade, far_lit, far_cap, sun_left, gloom)
+    scene = Scene(img, W, H, horizon, hor, sx, s_alt, far_shade, far_lit, far_cap, sun_left, gloom, wx.lying if wx else 0.0)
+    bare_sky = img.copy() if scene.snow and wx.kind != "snow" else None     # to see later where the land is
     if hasattr(city, "paint"):                          # a full scene: the city paints its own ground too
         scene.start_painting()
         city.paint(scene)
     else:
         if city: city.draw(scene)
-        else: city_blocks(d, W, horizon, far)
-        d.polygon(dune(W, H, horizon + H * 0.01, H * 0.012, 3), fill=far)
+        else: city_blocks(d, W, horizon, far, scene.snowed(far, 0.9), scene.snow)
+        d.polygon(dune(W, H, horizon + H * 0.01, H * 0.012, 3), fill=scene.snowed(far, 0.9))
         if hasattr(city, "foreground"):                 # water and anything else in front of the ground
             city.foreground(scene)
             d = ImageDraw.Draw(img, "RGBA")
-        d.polygon(dune(W, H, horizon + H * 0.07, H * 0.02, 11, 1.2), fill=mid)
-        d.polygon(dune(W, H, horizon + H * 0.15, H * 0.03, 19, 2.4), fill=near)
+        d.polygon(dune(W, H, horizon + H * 0.07, H * 0.02, 11, 1.2), fill=scene.snowed(mid, 0.75))
+        d.polygon(dune(W, H, horizon + H * 0.15, H * 0.03, 19, 2.4), fill=scene.snowed(near, 0.6))
 
+    # grey snow clouds need a shade behind the texts too, a blue sky does not
+    land = ImageChops.difference(bare_sky, img).convert("L").point(lambda v: 255 * (v > 0)) if bare_sky else None
     if moon:
         hidden = ImageChops.difference(open_moon, img.crop(m_box))
         for beam in scene.beams:                        # the moon shines through a beam of light
@@ -360,6 +377,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         say(cxx, y0 + H * 0.028, lang.time(t) if t else "--", f_t, (255, 255, 255, 235), halo=0)
         if hot: say(cxx, y0 + H * 0.054, lang.left(minutes_to(nxt[1], now)), f_s, (255, 215, 150, 235), halo=0)
     if moon: shade_moon(img, m_box[:2], m_seen, [(xy, text, how) for xy, text, how, _ in texts])
+    if scene.snow: shade_snow(img, [(xy, text, how) for xy, text, how, _ in texts], land)
     for xy, text, how, look in texts: ov.text(xy, text, **how, **look)
     return img.resize((w, h), Image.LANCZOS)
 
@@ -494,7 +512,7 @@ def choose_prayer(words):
 def weather_now(cfg, args, lat, lon, now):
     """The weather to draw, or None for a clear sky without a caption."""
     if args.weather: return weather.EXAMPLES[args.weather]
-    return weather.current(OUT, lat, lon, now) if cfg["weather"] else None
+    return weather.current(OUT, lat, lon, now, pretend=bool(args.at)) if cfg["weather"] else None
 
 def switch_weather(state):
     if state: save_cfg(lambda cfg: cfg.update(weather=state == "on"))

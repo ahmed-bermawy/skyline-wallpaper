@@ -144,7 +144,7 @@ def camel(s, x, y, k, rider=(206, 70, 60)):
 def giza(s):
     """The plateau on the west bank."""
     s.depth(0.2)
-    s.poly([(0, 0), (0, 13), (70, 15), (190, 12), (300, 13), (392, 5), (432, 0)], s.mat(SAND))
+    s.poly([(0, 0), (0, 13), (70, 15), (190, 12), (300, 13), (392, 5), (432, 0)], s.land(SAND))
     s.floodlight(0.5)
     pyramid(s, 66, 62, 39, 11)                                 # Menkaure
     s.depth(0.13)
@@ -155,8 +155,8 @@ def giza(s):
         pyramid(s, x, 19, 11, 8 if x < 100 else 5)
     s.floodlight(0)
     s.depth(0.04)
-    s.poly([(0, -6), (0, 7), (60, 9), (150, 6), (250, 8), (340, 5), (402, 3), (448, -6)], s.mat(SAND))
-    s.poly([(0, -6), (0, 3), (90, 2), (210, 4), (330, 0), (424, -3), (446, -6)], s.mat((206, 164, 118)))
+    s.poly([(0, -6), (0, 7), (60, 9), (150, 6), (250, 8), (340, 5), (402, 3), (448, -6)], s.land(SAND))
+    s.poly([(0, -6), (0, 3), (90, 2), (210, 4), (330, 0), (424, -3), (446, -6)], s.land((206, 164, 118)))
     for i, x in enumerate((92, 113, 134)):
         camel(s, x, 1.5, 11, ((206, 70, 60), (62, 118, 146), (222, 160, 62))[i])
     s.floodlight(0.6)
@@ -170,7 +170,7 @@ def paint(s):
     s.lamplight = tuple(int(a + (b - a) * s.night) for a, b in zip(s.mat((122, 92, 84)), (255, 206, 130)))
     # far: the Mokattam hills and the hazy city
     s.depth(0.66)
-    s.poly([(400, 0), (450, 16), (520, 27), (640, 31), (740, 36), (830, 34), (900, 26), (1000, 20), (1000, 0)], s.mat((206, 160, 124)))
+    s.poly([(400, 0), (450, 16), (520, 27), (640, 31), (740, 36), (830, 34), (900, 26), (1000, 20), (1000, 0)], s.land((206, 160, 124)))
     s.depth(0.58)
     s.flats(380, 1000, 12, 32, seed=21)
     # middle: Islamic Cairo and the Citadel
@@ -211,8 +211,8 @@ def paint(s):
     rnd = random.Random(9)
     for x in range(455, 1000, 37):
         s.date_palm(x + rnd.uniform(-9, 9), rnd.uniform(12, 18), -2, rnd.uniform(-0.05, 0.05))
-    s.rect(0, -6.5, 1000, 3.6, s.mat((196, 172, 146)))
-    s.rect(0, -3.2, 1000, 0.7, s.mat((230, 212, 188)))
+    s.rect(0, -6.5, 1000, 3.6, s.land((196, 172, 146)))
+    s.rect(0, -3.2, 1000, 0.7, s.land((230, 212, 188)))
     for x in range(454, 1000, 26):
         s.lamp(x, 6, -3, 0.6)
     giza(s)

@@ -15,7 +15,7 @@ FLATS = ((196, 140, 112), (222, 206, 180), (208, 168, 136), (232, 220, 200))
 
 def spirelet(s, x, y, w, h):
     s.block(x - w / 2, w, h * 0.55, y, GOTHIC)
-    s.poly([(x - w * 0.62, y + h * 0.55), (x, y + h), (x + w * 0.62, y + h * 0.55)], s.mat(SLATE))
+    s.roof([(x - w * 0.62, y + h * 0.55), (x, y + h), (x + w * 0.62, y + h * 0.55)], SLATE)
 
 
 def parliament(s, x, y):
@@ -26,7 +26,7 @@ def parliament(s, x, y):
         s.arch(cx + 1, y + 15, 2.6, 8)
         s.rect(cx - 2, y, 0.8, 29, s.mat((240, 216, 170)))
         s.poly([(cx - 2.6, y + 29), (cx - 1.6, y + 33), (cx - 0.6, y + 29)], s.mat(GOTHIC))
-    s.poly([(x + 2, y + 27), (x + 8, y + 34), (x + 168, y + 34), (x + 174, y + 27)], s.mat(SLATE))
+    s.roof([(x + 2, y + 27), (x + 8, y + 34), (x + 168, y + 34), (x + 174, y + 27)], SLATE)
     s.solid(x + 86, y + 30, [(9, 0), (8, 16), (5, 20), (4.4, 32), (0, 52)], GOTHIC)        # central tower
     for i in range(3):
         s.arch(x + 81 + i * 5, y + 33, 2.6, 11)
@@ -177,9 +177,9 @@ def tower_bridge(s, x0, x1, y):
         s.rect(t - 11.6, y + 33, 23.2, 1, s.mat((248, 244, 234)))
         for dx in (-11, 11):                                   # corner turrets
             s.block(t + dx - 2.4, 4.8, 62, y + 8, STONE)
-            s.poly([(t + dx - 3, y + 70), (t + dx, y + 83), (t + dx + 3, y + 70)], s.mat(SLATE))
+            s.roof([(t + dx - 3, y + 70), (t + dx, y + 83), (t + dx + 3, y + 70)], SLATE)
             s.line([(t + dx, y + 82), (t + dx, y + 87)], 0.4, s.mat(GOLD))
-        s.poly([(t - 11, y + 66), (t - 3, y + 86), (t + 3, y + 86), (t + 11, y + 66)], s.mat(SLATE))
+        s.roof([(t - 11, y + 66), (t - 3, y + 86), (t + 3, y + 86), (t + 11, y + 66)], SLATE)
         s.block(t - 3.4, 6.8, 9, y + 66, STONE)
         s.arch(t, y + 67, 3, 6)
         s.line([(t, y + 86), (t, y + 95)], 0.6, s.mat(GOLD))
@@ -214,8 +214,8 @@ def paint(s):
     parliament(s, 26, 1)
     big_ben(s, 222, 1)
     s.floodlight(0)
-    s.rect(0, -7, 1000, 8, s.mat((206, 196, 178)))
-    s.rect(0, 0.4, 1000, 0.9, s.mat((236, 230, 216)))
+    s.rect(0, -7, 1000, 8, s.land((206, 196, 178)))
+    s.rect(0, 0.4, 1000, 0.9, s.land((236, 230, 216)))
     for x in range(12, 1000, 27):
         s.lamp(x, 8, 0, 0.7)
     for x in range(6, 730, 22):                                # plane trees and arches along the embankment

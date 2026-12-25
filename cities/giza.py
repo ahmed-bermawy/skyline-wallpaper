@@ -12,8 +12,8 @@ DUNE = (212, 170, 118)
 
 def dune(s, pts, color, lit=True):
     """A bank of sand down to the lower edge, with a bright crest."""
-    s.poly([(0, s.bottom)] + pts + [(1000, s.bottom)], s.mat(color))
-    if lit: s.line(pts, 0.7, s.mat((248, 220, 172)))
+    s.poly([(0, s.bottom)] + pts + [(1000, s.bottom)], s.land(color))
+    if lit: s.line(pts, 0.7, s.land((248, 220, 172)))
 
 
 def wave(y, a, step, seed):
@@ -42,7 +42,7 @@ def paint(s):
     s.flats(0, 330, 8, 22, seed=41)
     s.flats(860, 1000, 7, 18, seed=42)
     s.depth(0.45)
-    s.poly([(0, -4)] + [(x, y + 9) for x, y in wave(4, 4, 200, 3)] + [(1000, -4)], s.mat(DUNE))
+    s.poly([(0, -4)] + [(x, y + 9) for x, y in wave(4, 4, 200, 3)] + [(1000, -4)], s.land(DUNE))
     s.floodlight(0.55)
     s.depth(0.2)
     pyramid(s, 196, 116, 66, 5)                                # Menkaure

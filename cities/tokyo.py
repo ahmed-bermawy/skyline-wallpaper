@@ -79,7 +79,7 @@ def skytree(s, x):
 def eaves(s, x, y, w, h, lift, color=TILE):
     """Japanese roof: concave slopes and corners that turn up."""
     pts = [(x - w, y + lift), (x - w * 0.86, y + h * 0.12), (x - w * 0.6, y + h * 0.45), (x - w * 0.42, y + h), (x + w * 0.42, y + h), (x + w * 0.6, y + h * 0.45), (x + w * 0.86, y + h * 0.12), (x + w, y + lift), (x + w * 0.8, y - 0.6), (x - w * 0.8, y - 0.6)]
-    s.poly(pts, s.mat(color))
+    s.roof(pts, color)
     far = [(x + a, b) for a, b in ((w * 0.42, y + h), (w * 0.6, y + h * 0.45), (w * 0.86, y + h * 0.12), (w, y + lift), (w * 0.8, y - 0.6), (w * 0.1, y - 0.6), (w * 0.1, y + h))]
     s.poly(far if s.sun_left else [(2 * x - a, b) for a, b in far], (16, 22, 54, 60))
     s.line([(x - w, y + lift), (x - w * 0.8, y - 0.6), (x + w * 0.8, y - 0.6), (x + w, y + lift)], 0.7, s.mat((236, 206, 150)))
@@ -141,7 +141,7 @@ def cherry(s, x, h, y):
         for _ in range(n):
             cx, cy = x + (rnd.uniform(-spread, spread) + side * off) * h, y + h * (0.68 + off * 0.6 + rnd.uniform(-0.14, 0.17))
             r = h * rnd.uniform(0.1, 0.17)
-            s.poly(s.curve(cx, cy, r, r * 0.82, 0, 360, 12), s.mat(tone))
+            s.poly(s.curve(cx, cy, r, r * 0.82, 0, 360, 12), s.land(tone, 0.75))
 
 
 def paint(s):
@@ -168,13 +168,13 @@ def paint(s):
     s.floodlight(0)
     s.depth(0)
     s.ground(0.4, -12, (150, 164, 108), (176, 186, 126))       # the river bank under the blossom
-    s.poly([(150, -1), (300, -1), (330, -12), (120, -12)], s.mat((222, 212, 196)))
+    s.poly([(150, -1), (300, -1), (330, -12), (120, -12)], s.land((222, 212, 196)))
     rnd = random.Random(6)
     for x in list(range(18, 60, 22)) + [146, 164] + list(range(296, 1000, 25)):
         cherry(s, x + rnd.uniform(-5, 5), rnd.uniform(19, 28), rnd.uniform(-9, -3))
     s.crowd(40, 130, 960, -4, -11, seed=5, colors=((66, 68, 98), (206, 90, 110), (126, 152, 176), (236, 230, 220), (96, 120, 96)))
-    s.rect(0, -14.4, 1000, 3, s.mat((186, 178, 166)))
-    s.rect(0, -12, 1000, 0.8, s.mat((232, 226, 214)))
+    s.rect(0, -14.4, 1000, 3, s.land((186, 178, 166)))
+    s.rect(0, -12, 1000, 0.8, s.land((232, 226, 214)))
     for i in range(26):                                        # paper lanterns along the water
         x = 20 + i * 38.5
         s.line([(x, -12), (x, -4)], 0.3, s.mat((110, 92, 88)))

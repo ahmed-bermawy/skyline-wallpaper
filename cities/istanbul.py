@@ -68,7 +68,7 @@ def hagia_sophia(s, x, y):
         s.dome(x + dx, y + 19, 6, 5, LEAD, finial=False)
     for dx in (-32, 18):                                       # the massive buttresses
         s.block(x + dx, 14, 37, y, ROSE)
-        s.poly([(x + dx - 1, y + 37), (x + dx + 7, y + 41), (x + dx + 15, y + 37)], s.mat(LEAD))
+        s.roof([(x + dx - 1, y + 37), (x + dx + 7, y + 41), (x + dx + 15, y + 37)], LEAD)
     s.block(x - 28, 56, 30, y, ROSE, split=0.8)
     s.poly(s.curve(x, y + 14, 17, 24, 0, 180, 20), s.mat((206, 146, 120)))
     windows_row(s, x - 15, x + 15, y + 15, 6, 3, 7)
@@ -113,7 +113,7 @@ def hillside(s, hill, x0, x1, rows, seed):
                 for i in range(int(w / 3.6)):
                     lit = s.night > 0 and rnd.random() < 0.45
                     s.rect(x + 1.2 + i * 3.6, y + 1.8 + j * 4.4, 1.5, 2.3, (255, 208, 132, int(220 * s.night * (1 - s.haze))) if lit else s.mat((124, 112, 116)))
-            s.poly([(x - 0.8, y + h), (x + w * 0.2, y + h + 3.6), (x + w * 0.8, y + h + 3.6), (x + w + 0.8, y + h)], s.mat(ROOF))
+            s.roof([(x - 0.8, y + h), (x + w * 0.2, y + h + 3.6), (x + w * 0.8, y + h + 3.6), (x + w + 0.8, y + h)], ROOF)
             if rnd.random() < 0.2: s.tree(x + w, rnd.uniform(9, 14), y, seed=int(x))
             x += w + rnd.choice((0, 0, 1.4))
 
@@ -122,7 +122,7 @@ def maidens_tower(s, x, y):
     s.poly([(x - 34, y - 3), (x - 30, y + 3), (x + 30, y + 3), (x + 34, y - 3)], s.mat((196, 180, 158)))
     s.block(x - 25, 40, 9, y + 3, (238, 222, 194), split=0.8)
     windows_row(s, x - 24, x + 14, y + 4.4, 8, 2.2, 5)
-    s.poly([(x - 27, y + 12), (x - 21, y + 16), (x + 11, y + 16), (x + 17, y + 12)], s.mat(ROOF))
+    s.roof([(x - 27, y + 12), (x - 21, y + 16), (x + 11, y + 16), (x + 17, y + 12)], ROOF)
     s.block(x - 7, 14, 27, y + 3, (238, 222, 194))
     for b in (17, 24):
         windows_row(s, x - 6, x + 6, y + b, 3, 2, 4)
@@ -171,20 +171,20 @@ def bosphorus_bridge(s, x0, x1, y):
 
 def paint(s):
     s.depth(0.62)
-    s.poly([(0, 0), (0, 26), (110, 34), (240, 26), (330, 12), (460, 8), (640, 10), (800, 26), (920, 34), (1000, 30), (1000, 0)], s.mat((128, 146, 116)))
+    s.poly([(0, 0), (0, 26), (110, 34), (240, 26), (330, 12), (460, 8), (640, 10), (800, 26), (920, 34), (1000, 30), (1000, 0)], s.land((128, 146, 116)))
     s.skyline(120, 330, 14, 44, seed=151)
     s.depth(0.48)
     bosphorus_bridge(s, 250, 470, 17)
     # Galata on the left, the old city on the right
     s.depth(0.12)
     left = lambda x: 50 * max(0.0, 1 - abs((x - 130) / 175) ** 2.2)
-    s.poly([(0, 0)] + [(x, left(x)) for x in range(0, 301, 10)] + [(300, 0)], s.mat((150, 160, 120)))
+    s.poly([(0, 0)] + [(x, left(x)) for x in range(0, 301, 10)] + [(300, 0)], s.land((150, 160, 120)))
     s.floodlight(0.7)
     galata(s, 132, 42)
     s.floodlight(0)
     hillside(s, left, -4, 292, 4, 7)
     old = lambda x: 26 * max(0.0, 1 - abs((x - 745) / 300) ** 4)
-    s.poly([(440, 0)] + [(x, old(x)) for x in range(440, 1001, 10)] + [(1000, 0)], s.mat((128, 150, 104)))
+    s.poly([(440, 0)] + [(x, old(x)) for x in range(440, 1001, 10)] + [(1000, 0)], s.land((128, 150, 104)))
     s.trees(470, 1000, 11, 18, 14, seed=3, gap=9)
     s.floodlight(0.7)
     s.depth(0.05)
@@ -194,8 +194,8 @@ def paint(s):
     s.depth(0.03)
     hillside(s, lambda x: max(0, old(x) - 10), 452, 1000, 2, 11)
     s.trees(456, 1000, 7, 11, 0, seed=12, gap=13)
-    s.rect(0, -7, 300, 8, s.mat((206, 190, 166)))
-    s.rect(452, -7, 548, 8, s.mat((206, 190, 166)))
+    s.rect(0, -7, 300, 8, s.land((206, 190, 166)))
+    s.rect(452, -7, 548, 8, s.land((206, 190, 166)))
     s.rect(296, -7, 160, 7.6, s.mat((96, 150, 176)))
     for x in list(range(14, 296, 30)) + list(range(466, 1000, 30)):
         s.lamp(x, 8, 0.6, 0.6)

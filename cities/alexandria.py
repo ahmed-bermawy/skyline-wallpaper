@@ -232,7 +232,7 @@ def paint(s):
     s.floodlight(0.6)
     montaza(s, 34, 5)
     s.floodlight(0)
-    s.poly([(0, -6), (0, 8), (60, 9), (140, 6), (184, 1), (196, -6)], s.mat((120, 142, 86)))
+    s.poly([(0, -6), (0, 8), (60, 9), (140, 6), (184, 1), (196, -6)], s.land((120, 142, 86)))
     s.trees(0, 170, 6, 10, 1, seed=12, gap=9)
     for x, h in ((12, 24), (136, 27), (154, 21)):
         s.date_palm(x, h, 2)
@@ -246,8 +246,8 @@ def paint(s):
     s.floodlight(0)
     # the Corniche: road wall, palms and lamps
     s.depth(0.02)
-    s.rect(170, -7, 830, 7.6, s.mat((206, 186, 158)))
-    s.rect(170, 0.2, 830, 1.0, s.mat((242, 228, 204)))
+    s.rect(170, -7, 830, 7.6, s.land((206, 186, 158)))
+    s.rect(170, 0.2, 830, 1.0, s.land((242, 228, 204)))
     s.rect(204, -7, 228, 7, s.mat((96, 160, 178)))             # Stanley Bay, seen under the bridge
     for x, h in ((440, 20), (462, 17), (694, 21), (710, 17), (826, 18)):
         s.date_palm(x, h, 0)

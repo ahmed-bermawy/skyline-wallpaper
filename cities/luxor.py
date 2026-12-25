@@ -14,7 +14,7 @@ CLIFF = (216, 164, 112)
 def cliffs(s):
     """The Theban hills: a sheer, fluted rock face above banks of scree."""
     top = [(-10, 74), (40, 92), (96, 88), (150, 104), (214, 122), (262, 114), (330, 120), (396, 98), (450, 84), (520, 62), (610, 50), (720, 36), (850, 26), (1010, 16)]
-    s.poly([(-10, 0)] + top + [(1010, 0)], s.mat(CLIFF))
+    s.poly([(-10, 0)] + top + [(1010, 0)], s.land(CLIFF))
     rnd = random.Random(4)
     dark, lit = s.mat((160, 108, 84)) + (120,), s.mat((246, 204, 150)) + (130,)
     side = 1 if s.sun_left else -1
@@ -26,7 +26,7 @@ def cliffs(s):
             s.poly([(x, h), (x + w, h - 1), (x + w * 0.8 + side * 2, foot), (x + side * 2, foot * 0.94)], dark if rnd.random() < 0.5 else lit)
             x += w * rnd.uniform(1, 1.7)
     s.line([(x, h * 0.72) for x, h in top], 0.5, dark)
-    s.poly([(-10, 0)] + [(x, h * 0.44 + 3 * math.sin(x / 23)) for x, h in top] + [(1010, 0)], s.mat((230, 186, 132)))
+    s.poly([(-10, 0)] + [(x, h * 0.44 + 3 * math.sin(x / 23)) for x, h in top] + [(1010, 0)], s.land((230, 186, 132)))
 
 
 def hatshepsut(s, x, y):
@@ -160,8 +160,8 @@ def paint(s):
         seated(s, x, 4, 43, color=STONE)
     s.floodlight(0)
     s.depth(0)
-    s.rect(0, -8, 1000, 8.4, s.mat((204, 164, 116)))
-    s.poly([(0, -1), (90, 1), (330, 1), (480, 0), (1000, 0), (1000, -3), (0, -3)], s.mat((150, 160, 86)))
+    s.rect(0, -8, 1000, 8.4, s.land((204, 164, 116)))
+    s.poly([(0, -1), (90, 1), (330, 1), (480, 0), (1000, 0), (1000, -3), (0, -3)], s.land((150, 160, 86)))
     s.floodlight(0.6)
     for i in range(11):                                        # the Avenue of Sphinxes
         x = 392 + i * 13 if i < 7 else 860 + (i - 7) * 13

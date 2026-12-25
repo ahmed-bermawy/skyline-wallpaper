@@ -16,6 +16,10 @@ is at the top. The wallpaper is in English or Arabic.
   stand above your city at that minute. The picture faces south, with east on the left;
   a moon behind you waits at the edge.
 - **Weather:** real cloud cover, rain, snow, fog and thunder, with the temperature at the top.
+- **Snow on the ground:** when it snows, the ground, roofs and trees turn white, more in heavy snow. It stays in the frost
+  and goes when the temperature is above 0 °C.
+
+![Moscow in heavy snow, by day and at night](preview/snow.jpg)
 
 The weather is the only thing that uses the network. About every half hour, the wallpaper asks the
 Norwegian Meteorological Institute for the forecast at your city's coordinates, rounded to
@@ -75,6 +79,7 @@ skyline-wallpaper weather off        # clear skies and no network; `on` brings i
 skyline-wallpaper decorations off    # no lanterns in Ramadan or flags on Eid; `on` brings them back
 skyline-wallpaper preview --city mecca --at 2026-12-14T17:00 --out mecca.png
 skyline-wallpaper preview --city london --weather rain --out rain.png
+skyline-wallpaper preview --city oslo --weather heavy-snow --out snow.png    # or light-snow, snow
 ./setup.sh --uninstall               # remove it and restore your old wallpaper
 ```
 

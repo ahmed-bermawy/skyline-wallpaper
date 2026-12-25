@@ -53,6 +53,9 @@ Write `paint(s)` instead of `draw(s)` and fill the whole width, from the horizon
 - Paint from far to near. `s.depth(0.6)` is hazy distance, `s.depth(0)` is right in front.
 - Colours are the daylight ones. Shapes follow the hour by themselves; elsewhere use `s.mat(color)`.
 - City: `ribs` (lines on a dome), `flats`, `skyline`, `glass`, `panes`, `solid` (any round tower, from its profile), `lamp`, `flag`, `beam` (a searchlight).
+- Snow lies on the shapes by itself. For ground that you draw with `poly` or `rect`, use `s.land(color)` instead of `s.mat(color)`,
+  but never for water. `s.roof(points, color)` draws a sloping roof, and `s.snowcap(x, width, y)` puts snow on any flat edge.
+  Check it with `skyline-wallpaper preview --city tanta --weather heavy-snow`.
 - Nature: `mountain`, `trees`, `date_palm`, `cypress_tree`, `rocks`, `gull`.
 - Ground and water: `ground`, `plaza`, `crowd`, `person`, `river`, `surf`, `boat`, `dhow`, `felucca`.
 - Keep boats and people away from the "Sunrise" label, near x = 85 to 147 just below the horizon.

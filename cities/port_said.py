@@ -214,8 +214,8 @@ def paint(s):
     port_fouad_mosque(s, 806, 1)
     s.floodlight(0)
     s.depth(0.03)
-    s.rect(0, -8, 1000, 8.8, s.mat((198, 180, 152)))
-    s.rect(0, 0.4, 1000, 0.9, s.mat((238, 226, 202)))
+    s.rect(0, -8, 1000, 8.8, s.land((198, 180, 152)))
+    s.rect(0, 0.4, 1000, 0.9, s.land((238, 226, 202)))
     s.rect(586, -8, 42, 9.6, s.mat((74, 134, 158)))            # the canal mouth between the two cities
     s.floodlight(0.65)
     canal_house(s, 442, -2)

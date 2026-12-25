@@ -44,7 +44,7 @@ def umayyad_mosque(s, x):
             s.rect(cx + 6.2, 0, 1.4, 13, s.mat(PALE))
     s.rect(x - 147, 15.6, 296, 0.9, s.mat((206, 178, 138)))
     s.rect(x - 148, 27, 298, 1.4, s.mat(PALE))
-    s.poly([(x - 148, 28.4), (x - 138, 40), (x + 140, 40), (x + 150, 28.4)], s.mat(LEAD))  # lead roof
+    s.roof([(x - 148, 28.4), (x - 138, 40), (x + 140, 40), (x + 150, 28.4)], LEAD)  # lead roof
     for i in range(30):
         s.line([(x - 143 + i * 10, 28.4), (x - 134 + i * 9.4, 40)], 0.25, s.mat((112, 122, 140)))
     s.block(x - 29, 58, 40, 0, STONE, split=0.85)              # the gabled transept with its gold mosaics

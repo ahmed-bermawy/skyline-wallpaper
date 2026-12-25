@@ -34,7 +34,7 @@ uninstall() {
         done < "$CONF/previous-wallpaper"
         restored=" Your previous wallpaper is back."
     fi
-    rm -f "$UNIT" "$BIN" "$CONF/config.json" "$CONF/previous-wallpaper" "$CACHE"/sky-*.png "$CACHE"/weather_*.{json,tmp} "$CACHE"/{preview.png,announced.json}
+    rm -f "$UNIT" "$BIN" "$CONF/config.json" "$CONF/previous-wallpaper" "$CACHE"/sky-*.png "$CACHE"/{weather,snow}_*.{json,tmp} "$CACHE"/{preview.png,announced.json}
     rm -rf "$DEST/cities" "$DEST/__pycache__"
     rm -f "$DEST/skyline_wallpaper.py" "$DEST"/{scene,sky,weather,prayer,words,notify,decorations}.py "$DEST"/stars.{csv,LICENSE}
     rmdir "$DEST" "$CONF" "$CACHE" 2>/dev/null || true
