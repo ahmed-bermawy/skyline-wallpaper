@@ -34,9 +34,9 @@ uninstall() {
         done < "$CONF/previous-wallpaper"
         restored=" Your previous wallpaper is back."
     fi
-    rm -f "$UNIT" "$BIN" "$CONF/config.json" "$CONF/previous-wallpaper" "$CACHE"/sky-*.png "$CACHE"/weather_*.{json,tmp} "$CACHE/preview.png"
+    rm -f "$UNIT" "$BIN" "$CONF/config.json" "$CONF/previous-wallpaper" "$CACHE"/sky-*.png "$CACHE"/weather_*.{json,tmp} "$CACHE"/{preview.png,announced.json}
     rm -rf "$DEST/cities" "$DEST/__pycache__"
-    rm -f "$DEST/skyline_wallpaper.py" "$DEST"/{scene,sky,weather,prayer,words}.py "$DEST"/stars.{csv,LICENSE}
+    rm -f "$DEST/skyline_wallpaper.py" "$DEST"/{scene,sky,weather,prayer,words,notify}.py "$DEST"/stars.{csv,LICENSE}
     rmdir "$DEST" "$CONF" "$CACHE" 2>/dev/null || true
     systemctl --user daemon-reload || true
     say "Removed.$restored"
@@ -90,7 +90,7 @@ if [[ ! -f "$CONF/previous-wallpaper" ]]; then       # remembered once, for --un
 fi
 mkdir -p "$DEST/cities" "$(dirname "$BIN")" "$(dirname "$UNIT")"
 rm -f "$DEST"/cities/*.py
-install -m 644 "$SRC"/{scene,sky,weather,prayer,words}.py "$SRC"/stars.{csv,LICENSE} "$DEST/"
+install -m 644 "$SRC"/{scene,sky,weather,prayer,words,notify}.py "$SRC"/stars.{csv,LICENSE} "$DEST/"
 install -m 755 "$SRC/skyline_wallpaper.py" "$DEST/"
 install -m 644 "$SRC"/cities/*.py "$DEST/cities/"
 printf '#!/bin/sh\nexec "%s" "%s/skyline_wallpaper.py" "$@"\n' "$PY" "$DEST" > "$BIN"
@@ -117,6 +117,7 @@ systemctl --user restart "$APP" || die "could not start the $APP service"
 say "Done. Your wallpaper now follows the real sky and starts by itself when you log in."
 echo "  change city:  $APP     (pick from the list)"
 echo "  prayer times: $APP times"
+echo "  notify:       $APP notify on     (at each prayer time; off until you turn it on)"
 echo "  language:     $APP language     (of the wallpaper: English or Arabic)"
 echo "  remove:       ./setup.sh --uninstall"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "  note: ~/.local/bin is not on your PATH yet; log out and in, or use $BIN" ;; esac

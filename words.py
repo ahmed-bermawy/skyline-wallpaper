@@ -7,7 +7,7 @@ EASTERN = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 
 class Language:
     """English, and the pattern for the others."""
-    code, name, rtl = "en", "English", False
+    code, name, rtl, comma = "en", "English", False, ","
     prayers = {"fajr": "Fajr", "sunrise": "Sunrise", "dhuhr": "Dhuhr", "asr": "Asr", "maghrib": "Maghrib", "isha": "Isha"}
     months = ("Muharram", "Safar", "Rabi I", "Rabi II", "Jumada I", "Jumada II",
               "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhu al-Qadah", "Dhu al-Hijjah")
@@ -18,7 +18,7 @@ class Language:
     def weather(self, wx): return wx.label if wx.temp is None else f"{round(wx.temp)}° {wx.label}"
 
 class Arabic(Language):
-    code, name, rtl = "ar", "Arabic", True
+    code, name, rtl, comma = "ar", "Arabic", True, "،"
     prayers = {"fajr": "الفجر", "sunrise": "الشروق", "dhuhr": "الظهر", "asr": "العصر", "maghrib": "المغرب", "isha": "العشاء"}
     months = ("محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
               "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة")
