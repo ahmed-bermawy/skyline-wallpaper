@@ -61,6 +61,7 @@ skyline-wallpaper times              # sun and prayer times
 skyline-wallpaper cities             # list the cities
 skyline-wallpaper language ar        # Arabic wallpaper; `language en` for English. The terminal stays English
 skyline-wallpaper prayer             # see or change how prayer times are calculated
+skyline-wallpaper notify on          # a desktop notification at each prayer time; `off` stops it
 skyline-wallpaper weather off        # clear skies and no network; `on` brings it back
 skyline-wallpaper preview --city mecca --at 2026-12-14T17:00 --out mecca.png
 skyline-wallpaper preview --city london --weather rain --out rain.png
@@ -103,6 +104,18 @@ skyline-wallpaper prayer auto          # back to the city's own method; Asr and 
 - The Hijri date follows the Umm al-Qura calendar. Countries that sight the moon can differ by a day.
 
 These are calculations. Where they differ from your local timetable, follow the timetable.
+
+### Notifications
+
+```bash
+skyline-wallpaper notify on            # at Fajr, Dhuhr, Asr, Maghrib and Isha
+skyline-wallpaper notify 10            # 10 minutes before each prayer instead
+skyline-wallpaper notify off           # none, as after the installation
+skyline-wallpaper notify               # show the present choice
+```
+
+They use the wallpaper's times and language, and make no sound of their own. A prayer that passed while the
+computer slept is not announced late. They need `notify-send`; if it is missing, the command says what to install.
 
 ## Credits
 

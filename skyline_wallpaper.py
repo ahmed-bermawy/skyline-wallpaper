@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-import sky, weather
+import notify, sky, weather
 from prayer import METHODS, PRAYERS, hijri, jd, next_prayer, rules_for, solar_events
 from scene import Scene, lerp
 from words import LANGUAGES, can_draw, system_language
@@ -364,17 +364,19 @@ def location(cfg, args):
 
 # ---------- CLI ----------
 def load_cfg():
-    cfg = {"interval": 60, "size": "1920x1080", "weather": True}
+    cfg = {"interval": 60, "size": "1920x1080", "weather": True, "notify": None}
     if CFG.exists(): cfg.update(json.loads(CFG.read_text()))
     return cfg
 
 def cfg_stamp():
     return CFG.stat().st_mtime_ns if CFG.exists() else 0
 
-def wait_for_redraw(seconds, stamp):
+def wait_for_redraw(seconds, stamp, each_second):
     """Sleep until the next redraw is due, or until the settings change."""
     end = time.monotonic() + seconds
-    while time.monotonic() < end and cfg_stamp() == stamp: time.sleep(1)
+    while time.monotonic() < end and cfg_stamp() == stamp:
+        each_second()
+        time.sleep(1)
 
 def save_cfg(change):
     """Write the settings back. A running wallpaper notices by itself."""
@@ -454,6 +456,27 @@ def switch_weather(state):
     if state: save_cfg(lambda cfg: cfg.update(weather=state == "on"))
     print("weather is " + ("on. Data: MET Norway (CC BY 4.0)" if load_cfg()["weather"] else "off. Nothing is sent or fetched"))
 
+def choose_notify(words):
+    """`notify on`, `notify 10` (minutes ahead) or `notify off`. Alone: show the present choice."""
+    if len(words) > 1: sys.exit("say one choice, e.g. `notify on` or `notify 10`")
+    if words:
+        w = words[0].lower()
+        if w not in ("on", "off") and not (w.isdecimal() and int(w) <= notify.MAX_LEAD):
+            sys.exit(f"unknown choice '{w}'. say on, off, or how many minutes ahead (up to {notify.MAX_LEAD})")
+        save_cfg(lambda cfg: cfg.update(notify=None if w == "off" else 0 if w == "on" else int(w)))
+    lead = load_cfg()["notify"]
+    print("notifications are " + ("off" if lead is None else f"on, {lead} min before each prayer" if lead else "on, at each prayer time"))
+    if lead is not None and notify.missing(): print(notify.missing())
+
+def announce(cfg, lat, lon, city, tz, lang, rules):
+    """Show a notification if one is due now and has not been shown yet."""
+    lead = cfg["notify"]
+    if lead is None: return
+    found = notify.due(datetime.now(timezone.utc).astimezone(tz), lead, lat, lon, rules)
+    if found and notify.first_time(OUT / "announced.json", *found, [lat, lon]):
+        place = city and (getattr(city, "NAME_AR", city.NAME) if lang.code == "ar" else city.NAME)
+        notify.show(*notify.message(lang, *found, lead, place))
+
 def ask_coords():
     print("Your sky will be exact, above a generic skyline. To add your city's landmark, see CONTRIBUTING.md.\n"
           "Find the coordinates by right-clicking your city in any online map.")
@@ -516,9 +539,9 @@ def describe(now, lat, lon, wx, rules):
 
 def main():
     p = argparse.ArgumentParser(prog=APP, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview", "weather", "language", "prayer"], nargs="?", default="use",
+    p.add_argument("command", choices=["run", "once", "use", "times", "cities", "preview", "weather", "language", "prayer", "notify"], nargs="?", default="use",
                    help="without a command: pick your city from a list")
-    p.add_argument("words", nargs="*", help="`use` CITY, `weather` on|off, `language` en|ar, `prayer` METHOD hanafi fajr=2; "
+    p.add_argument("words", nargs="*", help="`use` CITY, `weather` on|off, `language` en|ar, `prayer` METHOD hanafi fajr=2, `notify` on|off|MINUTES; "
                    "leave them out to be asked, or to see the present choice")
     p.add_argument("--city", help="override the saved city"); p.add_argument("--lat", type=float); p.add_argument("--lon", type=float)
     p.add_argument("--at", help="pretend it is this local time in the city, e.g. 2026-12-14T18:05")
@@ -531,6 +554,9 @@ def main():
     if a.command == "prayer":
         if a.city or a.lat is not None or a.lon is not None: p.error("`prayer` is for the saved city; for another one use: times --city NAME")
         choose_prayer(a.words); return
+    if a.command == "notify":
+        if a.city or a.lat is not None or a.lon is not None: p.error("`notify` is for the saved city; choose that with: use CITY")
+        choose_notify(a.words); return
     if a.command == "weather":
         if a.words not in ([], ["on"], ["off"]): p.error("say `weather on` or `weather off`")
         switch_weather("".join(a.words)); return
@@ -559,7 +585,7 @@ def main():
         for old in OUT.glob("sky-*.png"):
             if old != f: old.unlink(missing_ok=True)
         if a.command == "once": return
-        wait_for_redraw(max(5, cfg["interval"]), stamp)
+        wait_for_redraw(max(5, cfg["interval"]), stamp, functools.partial(announce, cfg, lat, lon, city, tz, lang, rules))
 
 if __name__ == "__main__":
     main()
