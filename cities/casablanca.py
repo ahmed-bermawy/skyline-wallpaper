@@ -133,7 +133,7 @@ def paint(s):
         s.arch(506.5 + i * 11, 2, 5.6, 11)
     s.floodlight(0)
     if s.night > 0.6:                                          # the beam towards Mecca
-        s.poly([(572, 153), (1000, 196), (1000, 206), (572, 154.4)], (150, 255, 200, int(34 * s.night)))
+        s.beam([(572, 153), (1000, 196), (1000, 206), (572, 154.4)], (150, 255, 200, int(34 * s.night)))
     s.river(-8, SEA)
     s.depth(0)
     s.rocks(0, 480, -9, 3, 2, 5)

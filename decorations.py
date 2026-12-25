@@ -1,12 +1,13 @@
 """Lanterns and lights in Ramadan, bunting and a greeting on both Eids.
 
 They hang from the upper edge in front of any city, above its landmarks and the sun's path. They
-leave the middle free for the date, and make way for the real moon. A crescent here is always an ornament on a string.
+leave the middle free for the date, and make way for the real moon and
+for towers that reach up to them. A crescent here is always an ornament on a string.
 Lengths are parts of the screen height H.
 """
 import functools, math
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 from scene import lerp
 
@@ -16,6 +17,7 @@ FLAGS = ((226, 74, 82), (250, 196, 84), (52, 160, 150), (244, 240, 228), (92, 11
 # (place from the outer edge 0 to the inner end 1, length of the cord, size)
 HANGING = ((0.14, 0.105, 0.130), (0.40, 0.045, 0.095), (0.66, 0.085, 0.115), (0.91, 0.035, 0.085))
 SAG = 0.085
+REACH = 0.30           # nothing here hangs lower than this
 
 def season(day, month):
     """"ramadan", "eid" or None for a day of the Hijri calendar."""
@@ -29,6 +31,24 @@ def lamplight(sun_alt):
 
 def overlap(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+def upper_part(img):
+    """A copy of the part of the picture that decorations can reach."""
+    return img.crop((0, 0, img.width, int(img.height * REACH)))
+
+def towers(before, after, beams=()):
+    """Boxes around whatever the city drew between these two upper parts, in narrow strips that follow its outline.
+
+    The outlines in `beams` are only light, and do not count."""
+    drawn = ImageChops.difference(before, after)
+    for beam in beams: ImageDraw.Draw(drawn).polygon(beam, fill=(0, 0, 0))
+    W, H = drawn.size
+    if not drawn.getbbox(): return []
+    step, boxes = max(1, W // 400), []
+    for x in range(0, W, step):
+        box = drawn.crop((x, 0, min(W, x + step), H)).getbbox()
+        if box: boxes.append((x + box[0], box[1], x + box[2], box[3]))
+    return boxes
 
 @functools.lru_cache(maxsize=1)
 def halo_mask():
@@ -157,14 +177,16 @@ class Decorations:
                   for a, k in zip(range(0, 360, 36), (0.36, 0.15) * 5)]
         self.d.polygon(points, fill=gold)
 
-def greeting_place(W, H, width, height, moon):
-    """The box of the greeting: under the date in the middle, or just beside the moon if that stands there.
+def greeting_place(W, H, width, height, moon, towers=()):
+    """The box of the greeting: under the date in the middle, or just beside the moon or a tower if that stands there.
 
     It is smaller than asked for where neither side of the moon has room for it, as on a portrait screen."""
     def box(x, size=1):
         return x - width * size / 2, H * 0.135 - height * size / 2, x + width * size / 2, H * 0.135 + height * size / 2
-    if not moon or not overlap(box(W / 2), moon): return box(W / 2)
-    fits = [x for x in (moon[0] - width / 2, moon[2] + width / 2) if width / 2 <= x <= W - width / 2]
-    if fits: return box(min(fits, key=lambda x: abs(x - W / 2)))
+    busy = [*towers, moon] if moon else towers
+    beside = [x for b in busy for x in (b[0] - width / 2 - 1, b[2] + width / 2 + 1) if width / 2 <= x <= W - width / 2]
+    for x in sorted([W / 2, *beside], key=lambda x: abs(x - W / 2)):
+        if not any(overlap(box(x), b) for b in busy): return box(x)
+    if not moon or not overlap(box(W / 2), moon): return box(W / 2)     # towers everywhere: in front of them
     left, right = moon[0], W - moon[2]
-    return box(left / 2 if left > right else W - right / 2, max(left, right) / width)
+    return box(left / 2 if left > right else W - right / 2, min(1, max(left, right) / width))

@@ -52,7 +52,7 @@ Write `paint(s)` instead of `draw(s)` and fill the whole width, from the horizon
 
 - Paint from far to near. `s.depth(0.6)` is hazy distance, `s.depth(0)` is right in front.
 - Colours are the daylight ones. Shapes follow the hour by themselves; elsewhere use `s.mat(color)`.
-- City: `ribs` (lines on a dome), `flats`, `skyline`, `glass`, `panes`, `solid` (any round tower, from its profile), `lamp`, `flag`.
+- City: `ribs` (lines on a dome), `flats`, `skyline`, `glass`, `panes`, `solid` (any round tower, from its profile), `lamp`, `flag`, `beam` (a searchlight).
 - Nature: `mountain`, `trees`, `date_palm`, `cypress_tree`, `rocks`, `gull`.
 - Ground and water: `ground`, `plaza`, `crowd`, `person`, `river`, `surf`, `boat`, `dhow`, `felucca`.
 - Keep boats and people away from the "Sunrise" label, near x = 85 to 147 just below the horizon.

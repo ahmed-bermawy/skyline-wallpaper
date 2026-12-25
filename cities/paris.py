@@ -48,7 +48,7 @@ def eiffel(s, x, y):
             o = half(h)
             i = max(0, o - legs(h))
             s.glow(x + rnd.choice((-1, 1)) * rnd.uniform(i, o), y + h, 0.42, (255, 224, 150))
-        s.poly([(x, y + 152), (1000, y + 192), (1000, y + 214)], (200, 220, 255, int(34 * s.night)))
+        s.beam([(x, y + 152), (1000, y + 192), (1000, y + 214)], (200, 220, 255, int(34 * s.night)))
     for side in (-1, 1):
         s.block(x + side * (half(0) - 8) - 10, 20, 4, y - 2, STONE)
 
