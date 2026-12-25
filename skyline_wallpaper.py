@@ -249,6 +249,9 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
     mid = lerp(far, (8, 14, 28), 0.5)
     near = lerp(far, (6, 10, 20), 0.8)
     d = ImageDraw.Draw(img, "RGBA")
+    hijri_day, month, year = hijri(now, rules)
+    festive = decorations.season(hijri_day, month) if decorated else None
+    open_sky = decorations.upper_part(img) if festive else None     # to see later how far the city reaches up
     scene = Scene(img, W, H, horizon, hor, sx, s_alt, far_shade, far_lit, far_cap, sun_left, gloom)
     if hasattr(city, "paint"):                          # a full scene: the city paints its own ground too
         scene.start_painting()
@@ -263,21 +266,21 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         d.polygon(dune(W, H, horizon + H * 0.07, H * 0.02, 11, 1.2), fill=mid)
         d.polygon(dune(W, H, horizon + H * 0.15, H * 0.03, 19, 2.4), fill=near)
 
+    towers = decorations.towers(open_sky, decorations.upper_part(img), scene.beams) if festive else []
+
     if wx and wx.kind: sky.draw_weather(img, wx, int(now.timestamp() // 60), s_alt, horizon)
 
     em = H * (1.12 if lang.rtl else 1)                  # Arabic letters are smaller at the same font size
     way = {"direction": "rtl", "language": code} if lang.rtl else {}
-    day, month, year = hijri(now, rules)
-    festive = decorations.season(day, month) if decorated else None
     if festive:
-        busy, greeting = [moon] if moon else [], None
+        busy, greeting = [moon, *towers] if moon else towers, None
         if festive == "eid":
             f_g = font(int(em * 0.042), True, code)
             x0, y0, x1, y1 = f_g.getbbox(lang.eid, anchor="mm", **way)
             width = x1 - x0 + H * 0.02
-            greeting = decorations.greeting_place(W, H, width, y1 - y0 + H * 0.01, moon)
+            greeting = decorations.greeting_place(W, H, width, y1 - y0 + H * 0.01, moon, towers)
             f_g = font(int(em * 0.042 * (greeting[2] - greeting[0]) / width + 1e-6), True, code)     # as large as its box allows
-            busy.append(greeting)
+            busy = [*busy, greeting]
         decorations.Decorations(img, s_alt, scene.day, busy).draw(festive)
         if greeting:
             ImageDraw.Draw(img, "RGBA").text(((greeting[0] + greeting[2]) / 2, (greeting[1] + greeting[3]) / 2), lang.eid, font=f_g, anchor="mm",
@@ -313,7 +316,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         say(tx, ty, lang.prayers[key], f_n, (255, 255, 255, 250), anc, shade=110)
         say(tx, ty + H * 0.026, lang.time(t), f_t, (255, 255, 255, 235), anc)
 
-    if month: say(cx, H * 0.06, lang.date(day, month, year), f_t, (255, 255, 255, 225))
+    if month: say(cx, H * 0.06, lang.date(hijri_day, month, year), f_t, (255, 255, 255, 225))
     if wx: say(cx, H * (0.088 if month else 0.06), lang.weather(wx), f_t, (255, 255, 255, 225))
 
     # sunrise point (Maghrib already marks sunset)

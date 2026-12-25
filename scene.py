@@ -27,6 +27,7 @@ class Scene:
         self.night = max(0.0, min(1.0, (2 - sun_alt) / 8))     # how strongly lamps glow
         self.gloom = gloom                                     # 0 clear .. 1 under dark clouds
         self.painted, self.haze, self.flood = False, 0.0, 0.0
+        self.beams = []                                        # pixel outlines of the beams of light
         self.d = ImageDraw.Draw(img, "RGBA")
 
     # ----- colour -----
@@ -51,6 +52,11 @@ class Scene:
 
     def poly(self, pts, fill=None):
         self.d.polygon([self.pt(x, y) for x, y in pts], fill=fill or self.shade)
+
+    def beam(self, pts, fill):
+        """A faint beam of light across the sky. Unlike a tower, it may shine behind the decorations of Ramadan and Eid."""
+        self.beams.append([self.pt(x, y) for x, y in pts])
+        self.poly(pts, fill)
 
     def rect(self, x, y, w, h, fill=None):
         self.poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], fill)

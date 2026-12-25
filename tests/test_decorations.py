@@ -9,7 +9,8 @@ from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import decorations, skyline_wallpaper as app
-from cities import cairo, mecca
+from cities import berlin, cairo, dubai, mecca, paris, tehran
+from scene import Scene
 from prayer import hijri, rules_for
 from words import can_draw
 
@@ -143,6 +144,57 @@ class RoomForOthers(unittest.TestCase):
         self.assertGreater(abs((x0 + x1) / 2 - W / 2), W * 0.1)     # it did step aside
         self.assertGreaterEqual(x0, 0)
         self.assertLessEqual(x1, W)
+
+class RoomForTowers(unittest.TestCase):
+    """On a screen of 32:9 the tallest towers reach up to the decorations."""
+    RAMADAN, EID = "2027-02-15T19:00", "2027-05-17T13:00"
+
+    def wide(self, city, at, decorated=True, size=(1280, 360)):
+        with mock.patch.object(app.Image, "effect_noise", lambda size, sigma: Image.new("L", size, 128)):
+            return app.render(datetime.fromisoformat(at).replace(tzinfo=ZoneInfo(city.TZ)), city.LAT, city.LON, *size, city, decorated=decorated)
+
+    def covered(self, city, at):
+        """Where a decoration changed the city in the upper part of the picture."""
+        plain = self.wide(city, at, False)
+        with mock.patch.object(city, "paint", lambda s: None): empty = self.wide(city, at, False)
+        solid = lambda a, b: ImageChops.difference(a, b).crop((0, 0, 1280, 108)).convert("L").point(lambda v: 255 * (v > 8))
+        return ImageChops.multiply(solid(plain, empty), solid(plain, self.wide(city, at))).getbbox()
+
+    def test_no_decoration_covers_a_tower(self):
+        for city in (mecca, tehran, berlin, dubai):
+            for at in (self.RAMADAN, self.EID):
+                self.assertIsNone(self.covered(city, at), (city.NAME, at))
+
+    def test_they_would_be_covered_otherwise(self):
+        with mock.patch.object(decorations, "towers", lambda *args: []):
+            for city, at in ((mecca, self.RAMADAN), (tehran, self.RAMADAN), (berlin, self.EID)):
+                self.assertIsNotNone(self.covered(city, at), city.NAME)
+
+    def test_a_beam_of_light_is_no_tower(self):
+        at, places = "2027-02-15T20:00", []
+        with mock.patch.object(decorations.Decorations, "lantern", lambda self, x, *args: places.append(x)):
+            self.wide(paris, at)
+            with_beam = places[:]; places.clear()
+            with mock.patch.object(Scene, "beam", lambda *args: None): self.wide(paris, at)
+        self.assertEqual(with_beam, places)
+        self.assertTrue(any(x > 1280 for x in places))              # on the right half too, where the beam shines
+
+    def test_the_greeting_steps_aside_for_a_tower(self):
+        W, H, tower = 1280, 360, (600, 20, 610, 108)
+        box = decorations.greeting_place(W, H, 100, 20, None, [tower])
+        self.assertFalse(decorations.overlap(box, tower))
+        self.assertLess(abs((box[0] + box[2]) / 2 - W / 2), 25)
+        moon = 611, 30, 680, 80                                     # and for a moon right beside it
+        box = decorations.greeting_place(W, H, 100, 20, moon, [tower])
+        self.assertFalse(decorations.overlap(box, tower) or decorations.overlap(box, moon))
+
+    def test_the_greeting_stays_when_towers_fill_the_width(self):
+        box = decorations.greeting_place(1280, 360, 100, 20, None, [(0, 0, 1280, 108)])
+        self.assertEqual((box[0] + box[2]) / 2, 640)
+        moon = 600, 30, 680, 80                                     # it may step aside for the moon, but never grows
+        box = decorations.greeting_place(1280, 360, 100, 20, moon, [(0, 0, 1280, 108)])
+        self.assertLessEqual(box[2] - box[0], 100)
+        self.assertFalse(decorations.overlap(box, moon))
 
 class Command(unittest.TestCase):
     def setUp(self):
