@@ -9,7 +9,7 @@ from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import decorations, skyline_wallpaper as app
-from cities import cairo
+from cities import cairo, mecca
 from prayer import hijri, rules_for
 from words import can_draw
 
@@ -45,6 +45,18 @@ class Picture(unittest.TestCase):
     def test_ramadan_and_eid_differ_from_the_plain_picture(self):
         for at in ("2027-02-15T19:00", "2027-02-15T13:00", "2027-03-10T19:00", "2027-05-17T13:00"):
             self.assertTrue(changed(picture(at), picture(at, decorated=False)), at)
+
+    def test_lanterns_and_strings_are_both_drawn(self):
+        for part in ("lantern", "string"):
+            with mock.patch.object(decorations.Decorations, part, lambda *args: None):
+                without = picture("2027-02-15T19:00")
+            self.assertTrue(changed(picture("2027-02-15T19:00"), without), part)
+
+    def test_the_picture_glows_only_after_sunset(self):
+        for at, glows in (("2027-02-15T13:00", False), ("2027-02-15T19:00", True)):
+            with mock.patch.object(decorations, "lamplight", lambda sun_alt: 0.0):
+                unlit = picture(at)
+            self.assertEqual(changed(picture(at), unlit), glows, at)
 
     def test_other_days_do_not_change(self):
         for at in ("2027-02-07T19:00", "2027-03-12T19:00", "2027-05-20T19:00"):
@@ -104,6 +116,34 @@ class RoomForOthers(unittest.TestCase):
             self.assertLess(abs((box[0] + box[2]) / 2 - self.W / 2), 55)
         self.assertEqual(decorations.greeting_place(self.W, self.H, 75, 15, None)[0], self.W / 2 - 37.5)
 
+    def test_the_greeting_stays_on_a_portrait_screen(self):
+        W, H, width, height = 2160, 3840, 1084, 162     # the real sizes of "Eid Mubarak" and the moon at 1080x1920
+        smaller = 0
+        for x in range(173, 1988, 8):
+            for y in range(346, 840, 26):
+                moon = x - 183, y - 183, x + 183, y + 183
+                box = decorations.greeting_place(W, H, width, height, moon)
+                self.assertGreaterEqual(box[0], -0.01, (x, y))
+                self.assertLessEqual(box[2], W + 0.01, (x, y))
+                self.assertFalse(decorations.overlap(box, moon), (x, y))
+                size = (box[2] - box[0]) / width
+                self.assertGreater(size, 0.8, (x, y))
+                smaller += size < 0.999
+        self.assertGreater(smaller, 0)
+
+    def test_all_of_the_greeting_is_written_on_a_portrait_screen(self):
+        drawn, real = [], app.ImageDraw.ImageDraw.text
+        def text(self, xy, said, *args, **kw):
+            if said == "Eid Mubarak": drawn.append((self.im.size, self.textbbox(xy, said, font=kw["font"], anchor=kw["anchor"])))
+            return real(self, xy, said, *args, **kw)
+        with mock.patch.object(app.ImageDraw.ImageDraw, "text", text):
+            at = datetime(2027, 3, 9, 13, tzinfo=ZoneInfo(mecca.TZ))    # the moon stands near the middle
+            app.render(at, mecca.LAT, mecca.LON, 270, 480, mecca)
+        ((W, _), (x0, _, x1, _)), = drawn
+        self.assertGreater(abs((x0 + x1) / 2 - W / 2), W * 0.1)     # it did step aside
+        self.assertGreaterEqual(x0, 0)
+        self.assertLessEqual(x1, W)
+
 class Command(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -131,6 +171,14 @@ class Command(unittest.TestCase):
             self.run_app("decorations", state)
             with mock.patch.object(app, "render") as render:
                 self.run_app("preview", "--city", "cairo", "--weather", "clear", "--at", "2027-02-15T19:00")
+            self.assertIs(render.call_args.args[-1], state == "on")
+
+    def test_the_live_wallpaper_obeys(self):
+        for state in ("off", "on"):
+            self.run_app("decorations", state)
+            with mock.patch.object(app, "render") as render, mock.patch.object(app, "set_wallpaper") as shown:
+                self.run_app("once", "--city", "cairo", "--weather", "clear", "--at", "2027-02-15T19:00")
+            shown.assert_called_once()
             self.assertIs(render.call_args.args[-1], state == "on")
 
 if __name__ == "__main__":

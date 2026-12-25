@@ -158,9 +158,13 @@ class Decorations:
         self.d.polygon(points, fill=gold)
 
 def greeting_place(W, H, width, height, moon):
-    """The box of the greeting: under the date in the middle, or just beside the moon if that stands there."""
-    y = H * 0.135
-    def box(x): return x - width / 2, y - height / 2, x + width / 2, y + height / 2
+    """The box of the greeting: under the date in the middle, or just beside the moon if that stands there.
+
+    It is smaller than asked for where neither side of the moon has room for it, as on a portrait screen."""
+    def box(x, size=1):
+        return x - width * size / 2, H * 0.135 - height * size / 2, x + width * size / 2, H * 0.135 + height * size / 2
     if not moon or not overlap(box(W / 2), moon): return box(W / 2)
-    left, right = moon[0] - width / 2, moon[2] + width / 2
-    return box(min(left, right, key=lambda x: abs(x - W / 2)))
+    fits = [x for x in (moon[0] - width / 2, moon[2] + width / 2) if width / 2 <= x <= W - width / 2]
+    if fits: return box(min(fits, key=lambda x: abs(x - W / 2)))
+    left, right = moon[0], W - moon[2]
+    return box(left / 2 if left > right else W - right / 2, max(left, right) / width)

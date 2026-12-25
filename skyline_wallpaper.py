@@ -274,7 +274,9 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
         if festive == "eid":
             f_g = font(int(em * 0.042), True, code)
             x0, y0, x1, y1 = f_g.getbbox(lang.eid, anchor="mm", **way)
-            greeting = decorations.greeting_place(W, H, x1 - x0 + H * 0.02, y1 - y0 + H * 0.01, moon)
+            width = x1 - x0 + H * 0.02
+            greeting = decorations.greeting_place(W, H, width, y1 - y0 + H * 0.01, moon)
+            f_g = font(int(em * 0.042 * (greeting[2] - greeting[0]) / width + 1e-6), True, code)     # as large as its box allows
             busy.append(greeting)
         decorations.Decorations(img, s_alt, scene.day, busy).draw(festive)
         if greeting:
