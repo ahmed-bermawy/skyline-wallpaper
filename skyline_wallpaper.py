@@ -126,9 +126,9 @@ def soft_glow(size, center, radius, color, strength, squash=1.0):
         gd.ellipse([cx - rr, cy - rr * squash, cx + rr, cy + rr * squash], fill=tuple(min(255, int(c * k)) for c in color))
     return g.filter(ImageFilter.GaussianBlur(5)).resize(size, Image.BILINEAR)
 
-def shade_moon(img, place, seen, texts):
-    """Darken the moon softly behind the texts, given as (place, words, font options), that stand in front of it.
-    `seen` is a mask of the part of its disc that nothing hides, and `place` the corner of that mask in the picture."""
+def shade(img, place, seen, texts):
+    """Darken the picture softly behind the texts, given as (place, words, font options).
+    `seen` is a mask of where and how much, and `place` the corner of that mask in the picture."""
     H = img.height
     for (x, y), text, how in texts:
         mask = Image.new("L", seen.size, 0)
@@ -137,10 +137,15 @@ def shade_moon(img, place, seen, texts):
         mask = mask.filter(ImageFilter.GaussianBlur(H * 0.003)).point(lambda v: int(v * 0.8))
         img.paste((20, 12, 30), place, ImageChops.multiply(mask, seen))
 
-def shade_snow(img, texts, land=None):
-    """Darken what is bright behind the texts, just enough to read them. `land` is a mask of where to do so (None: everywhere)."""
-    enough, d = 105, ImageDraw.Draw(img)                # white letters are easy to read on this grey
-    need = lambda v: max(0.0, (v - enough) / (v - 15)) / 0.8 if v > enough else 0.0      # shade_moon() paints 0.8 of it
+def shade_moon(img, place, seen, texts):
+    """Darken the moon behind the texts in front of it. `seen` is a mask of the part of its disc that nothing hides."""
+    shade(img, place, seen, texts)
+
+def shade_snow(img, texts, land=None, enough=105):
+    """Darken what is bright behind the texts, just enough to read them. `land` is a mask of where to do so (None: everywhere).
+    `enough` is the grey on which the letters are easy to read; the default fits white ones."""
+    d = ImageDraw.Draw(img)
+    need = lambda v: max(0.0, (v - enough) / (v - 15)) / 0.8 if v > enough else 0.0      # shade() paints 0.8 of it
     room = round(img.height * 0.016)
     for (x, y), text, how in texts:
         a, b, c, e = d.textbbox((x, y), text, **how)
@@ -148,7 +153,7 @@ def shade_snow(img, texts, land=None):
         box = img.crop((*place, min(img.width, int(c) + room), min(img.height, int(e) + room)))
         seen = box.convert("L").point(lambda v: min(255, round(255 * need(v))))
         if land: seen = ImageChops.multiply(seen, land.crop((*place, place[0] + box.width, place[1] + box.height)))
-        shade_moon(img, place, seen, [((x, y), text, how)])
+        shade(img, place, seen, [((x, y), text, how)])
 
 def dune(w, h, y0, amp, seed, phase=0.0):
     rnd = random.Random(seed)
@@ -367,6 +372,7 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
     cw = W * 0.11
     x0 = W / 2 - cw * 2.5
     y0 = H * 0.90
+    countdown = []
     for i, key in enumerate(PRAYERS):
         t = ev[key]
         cxx = x0 + cw * ((4 - i if lang.rtl else i) + 0.5)
@@ -375,9 +381,12 @@ def render(now, lat, lon, w=1920, h=1080, city=None, wx=None, code="en", rules=N
             ov.rounded_rectangle([cxx - cw * 0.46, y0 - H * 0.03, cxx + cw * 0.46, y0 + H * 0.075], radius=18, fill=(255, 190, 110, 45), outline=(255, 205, 130, 170), width=2)
         say(cxx, y0, lang.prayers[key], f_n, (255, 215, 150, 255) if hot else (255, 255, 255, 215), halo=0)
         say(cxx, y0 + H * 0.028, lang.time(t) if t else "--", f_t, (255, 255, 255, 235), halo=0)
-        if hot: say(cxx, y0 + H * 0.054, lang.left(minutes_to(nxt[1], now)), f_s, (255, 215, 150, 235), halo=0)
+        if hot:
+            say(cxx, y0 + H * 0.054, lang.left(minutes_to(nxt[1], now)), f_s, (255, 215, 150, 235), halo=0)
+            countdown = [texts[-1][:3]]
     if moon: shade_moon(img, m_box[:2], m_seen, [(xy, text, how) for xy, text, how, _ in texts])
     if scene.snow: shade_snow(img, [(xy, text, how) for xy, text, how, _ in texts], land)
+    shade_snow(img, countdown, enough=85)               # small orange letters need a darker ground than white ones, with or without snow
     for xy, text, how, look in texts: ov.text(xy, text, **how, **look)
     return img.resize((w, h), Image.LANCZOS)
 

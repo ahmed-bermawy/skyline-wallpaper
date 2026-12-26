@@ -1,5 +1,5 @@
 """Run with: python3 -m unittest discover tests"""
-import os, subprocess, sys, tempfile, unittest
+import functools, os, subprocess, sys, tempfile, unittest
 from datetime import datetime, timedelta, timezone
 from email.message import Message
 from pathlib import Path
@@ -44,11 +44,11 @@ class SnowIsRemembered(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
 
-    def look(self, now, series, when=None, old=None):
+    def look(self, now, series, when=None, old=None, place=(59.91, 10.75)):
         """The snow on the ground at `now`, when the server sends `series` and `old` was saved before."""
         if old is not None: (self.folder / "weather_59.9_10.8.json").write_text(weather.json.dumps({"series": old, "expires": 0}))
         with mock.patch.object(weather, "refresh", lambda *a: series), mock.patch.object(weather.time, "time", now.timestamp):
-            w = weather.current(self.folder, 59.91, 10.75, when or now, pretend=bool(when))
+            w = weather.current(self.folder, *place, when or now, pretend=bool(when))
         return w and w.lying
 
     def test_stays_in_the_frost_and_melts_in_the_warmth(self):
@@ -108,6 +108,33 @@ class SnowIsRemembered(unittest.TestCase):
         later = NOW + timedelta(hours=8)
         self.assertEqual(look(later, pretend=True), 1.0)
         self.assertEqual(look(later + timedelta(minutes=1)), 1.0)
+
+    def test_a_pretended_present_or_recent_past_shows_the_snow(self):
+        old = forecast(NOW, (-3, "heavysnow"), *[(-3, "clearsky_day")] * 4)
+        self.look(NOW, old, old=old)
+        now = NOW + timedelta(minutes=90)
+        for minutes, lying in ((0, 1.0), (1, 1.0), (59, 1.0), (80, 0.0)):      # nobody knows what lay there long ago
+            series = forecast(NOW, *[(-3, "clearsky_day")] * 4)
+            self.assertEqual(self.look(now, series, when=now - timedelta(minutes=minutes)), lying, minutes)
+        thaw = forecast(NOW, *[(3, "clearsky_day")] * 4)
+        self.assertEqual(self.look(now, thaw, when=now - timedelta(minutes=1)), 0)
+
+    def leave(self, gap):
+        """Snow in Oslo, then a look at Moscow after `gap`. Returns the time of that look and the forecast for Oslo."""
+        frost = forecast(NOW, (-3, "heavysnow"), *[(-3, "clearsky_day")] * 300)
+        self.look(NOW, frost, old=frost)
+        for file in self.folder.iterdir(): os.utime(file, (NOW.timestamp(),) * 2)
+        now = NOW + gap
+        self.look(now, forecast(now, (5, ""), (5, "")), place=(55.75, 37.62))
+        return now, frost
+
+    def test_a_look_at_another_city_does_not_forget_the_snow(self):
+        now, frost = self.leave(timedelta(hours=30))
+        self.assertEqual(self.look(now + timedelta(minutes=1), frost), 1.0)
+
+    def test_places_long_out_of_use_are_cleaned_up(self):
+        self.leave(timedelta(days=12))
+        self.assertEqual(list(self.folder.glob("*_59.9_10.8.json")), [])
 
     def test_a_broken_file_is_no_snow(self):
         for text in ("", "[]", "{}", '{"lying": "x", "seen": 1}', '{"lying": NaN, "seen": 1}', '{"lying": null, "seen": null}',
@@ -171,8 +198,8 @@ class TextOnSnow(unittest.TestCase):
     def worst(self, city, code, wx):
         """The least contrast between white letters and the middle of what is behind each text."""
         found, real = [], app.shade_snow
-        def spy(img, texts, land):
-            real(img, texts, land)
+        def spy(img, texts, land=None, **more):
+            real(img, texts, land, **more)
             for xy, text, how in texts:
                 letters = Image.new("L", img.size, 0)
                 ImageDraw.Draw(letters).text(xy, text, fill=255, **how)
@@ -192,6 +219,35 @@ class TextOnSnow(unittest.TestCase):
                 for wx in (EXAMPLES["heavy-snow"], CLEAR._replace(lying=1)):
                     if code == "ar" and wx.kind != "snow": continue
                     with self.subTest(city=name, code=code, weather=wx.label): self.assertGreaterEqual(self.worst(city, code, wx)[0], 4.5)
+
+class Countdown(unittest.TestCase):
+    def contrast(self, city, wx, at="2026-01-20T12:00"):
+        """The contrast between the countdown as it is drawn, in its own see-through colour, and what is behind it."""
+        found, real = [], ImageDraw.ImageDraw.text
+        @functools.wraps(real)
+        def spy(draw, xy, text, *args, **how):
+            if draw.mode != "RGBA" or not text.startswith("in "): return real(draw, xy, text, *args, **how)
+            img = draw._image
+            letters = Image.new("L", img.size, 0)
+            real(ImageDraw.Draw(letters), xy, text, fill=255, font=how["font"], anchor=how["anchor"])
+            box = letters.getbbox()
+            *ink, alpha = how["fill"]
+            ratios = []
+            for ground, on in zip(img.crop(box).getdata(), letters.crop(box).getdata()):
+                if on <= 150: continue
+                drawn = [g + (i - g) * alpha / 255 for g, i in zip(ground, ink)]
+                dark, light = sorted((brightness(ground), brightness(drawn)))
+                ratios.append((light + 0.05) / (dark + 0.05))
+            found.append(sorted(ratios)[len(ratios) // 20])     # leave out a few odd pixels
+            real(draw, xy, text, *args, **how)
+        with mock.patch.object(ImageDraw.ImageDraw, "text", spy): picture(city, wx, at, size=(640, 360))
+        self.assertEqual(len(found), 1)
+        return found[0]
+
+    def test_easy_to_read_in_every_city(self):
+        for name, city in [*app.load_cities().items(), ("coordinates", None)]:
+            for wx in (CLEAR, CLEAR._replace(lying=1), EXAMPLES["heavy-snow"]):
+                with self.subTest(city=name, weather=wx.label, lying=wx.lying): self.assertGreaterEqual(self.contrast(city, wx), 4.5)
 
 if __name__ == "__main__":
     unittest.main()

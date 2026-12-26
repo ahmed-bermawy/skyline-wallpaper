@@ -14,6 +14,7 @@ from email.utils import parsedate_to_datetime
 URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={}&lon={}"
 AGENT = "skyline-wallpaper/1.0"
 RETRY = 900                                             # seconds to leave the server alone after a failure
+KEEP = 10 * 86400                                       # seconds to keep the files of a place, about as long as a forecast reaches
 
 # cover 0..1, temp in Celsius (None: unknown), kind: "", "rain", "sleet", "snow" or "fog", amount: 0 light .. 1 heavy,
 # lying: snow on the ground and roofs, 0 none .. 1 deep
@@ -145,12 +146,14 @@ def current(folder, lat, lon, when, pretend=False):
             saved, seen = lying, now
     series = refresh(path, lat, lon)
     for old in (*folder.glob("weather_*.json"), *folder.glob("snow_*.json")):    # places no longer in use
-        if old not in (path, snow) and time.time() - old.stat().st_mtime > 86400: old.unlink(missing_ok=True)
+        if old not in (path, snow) and time.time() - old.stat().st_mtime > KEEP: old.unlink(missing_ok=True)
     try:
         w = at(series, when)
         if not w: return None
-        if pretend:                                     # what will lie there then; for the past, only what falls at that time
-            lying = replay(settle(lying, at(series, datetime.fromtimestamp(now, timezone.utc))), series, now, when.timestamp()) if when.timestamp() > now else 0.0
+        if pretend:                                     # what will lie there then
+            then = when.timestamp()
+            if then > now: lying = replay(settle(lying, at(series, datetime.fromtimestamp(now, timezone.utc))), series, now, then)
+            elif now - then > 3600: lying = 0.0         # long ago, only what falls at that time is known
         lying = settle(lying, w)
     except broken: return None
     if not pretend and (seen is None or lying != saved or not 0 <= now - seen < 600): remember(snow, lying, now)
