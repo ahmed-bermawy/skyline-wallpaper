@@ -80,7 +80,7 @@ def al_alam(s, x, y):
 
 def crag(s, pts, color=ROCK):
     """Jagged bare rock with vertical cracks."""
-    s.poly(pts, s.mat(color))
+    s.poly(pts, s.land(color, 0.6))
     dark = s.mat(tuple(int(c * 0.66) for c in color)) + (130,)
     side = 1 if s.sun_left else -1
     low = min(p[1] for p in pts)
@@ -124,8 +124,8 @@ def paint(s):
     al_alam(s, 508, 0)
     s.floodlight(0)
     s.depth(0.02)
-    s.rect(0, -7, 1000, 7.4, s.mat((222, 200, 168)))
-    s.rect(0, 0.2, 1000, 0.9, s.mat((246, 236, 214)))
+    s.rect(0, -7, 1000, 7.4, s.land((222, 200, 168)))
+    s.rect(0, 0.2, 1000, 0.9, s.land((246, 236, 214)))
     for i, x in enumerate((20, 44, 298, 322, 348, 372, 396, 620, 644, 668, 692)):
         s.date_palm(x, 17 + i * 5 % 8, -1)
     for x in range(24, 730, 30):

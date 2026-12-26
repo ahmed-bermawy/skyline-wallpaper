@@ -3,6 +3,8 @@
 One small request whenever the last forecast expires, about every half hour. It carries the
 coordinates rounded to 0.1 degree (some 10 km) and nothing else. Without a connection the
 last forecast stays in use, as it covers more than a week.
+
+A forecast says nothing about the past, so the snow that lies on the ground is remembered in a small file.
 """
 import gzip, json, math, os, random, time, urllib.error, urllib.request
 from collections import namedtuple
@@ -13,8 +15,9 @@ URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={}&lon={}"
 AGENT = "skyline-wallpaper/1.0"
 RETRY = 900                                             # seconds to leave the server alone after a failure
 
-# cover 0..1, temp in Celsius (None: unknown), kind: "", "rain", "sleet", "snow" or "fog", amount: 0 light .. 1 heavy
-Weather = namedtuple("Weather", "cover temp kind amount thunder label")
+# cover 0..1, temp in Celsius (None: unknown), kind: "", "rain", "sleet", "snow" or "fog", amount: 0 light .. 1 heavy,
+# lying: snow on the ground and roofs, 0 none .. 1 deep
+Weather = namedtuple("Weather", "cover temp kind amount thunder label lying", defaults=(0.0,))
 
 EXAMPLES = {                                            # for `preview --weather`
     "clear": Weather(0.0, None, "", 0, False, "Clear"),
@@ -22,7 +25,9 @@ EXAMPLES = {                                            # for `preview --weather
     "cloudy": Weather(1.0, None, "", 0, False, "Cloudy"),
     "rain": Weather(0.95, None, "rain", 0.6, False, "Rain"),
     "storm": Weather(1.0, None, "rain", 1.0, True, "Thunderstorm"),
-    "snow": Weather(0.95, None, "snow", 0.6, False, "Snow"),
+    "light-snow": Weather(0.8, None, "snow", 0.2, False, "Light snow", 0.2),
+    "snow": Weather(0.95, None, "snow", 0.6, False, "Snow", 0.6),
+    "heavy-snow": Weather(1.0, None, "snow", 1.0, False, "Heavy snow", 1.0),
     "fog": Weather(0.9, None, "fog", 0, False, "Fog"),
 }
 
@@ -98,12 +103,55 @@ def refresh(path, lat, lon):
     tmp.replace(path)
     return saved.get("series", [])
 
-def current(folder, lat, lon, when):
-    """Weather at a place, or None when it is unknown."""
+def settle(lying, w):
+    """Snow on the ground after a moment of weather `w`: it grows while it snows, stays in the frost and is gone in the warmth."""
+    if w.kind == "snow": return max(lying, w.amount)
+    return 0.0 if w.temp is not None and w.temp > 0 else lying
+
+def replay(lying, series, since, until):
+    """Snow on the ground at `until`, from what the forecast said for the hours after `since`. Hours without a forecast: none."""
+    t = since + 3600
+    while t < until:
+        w = at(series, datetime.fromtimestamp(t, timezone.utc))
+        if not w: return 0.0
+        lying = settle(lying, w)
+        t += 3600
+    return lying
+
+def remembered(path):
+    """(snow on the ground, when that was) as last saved, or (0, None)."""
+    saved = load(path)
+    try: lying, seen = float(saved["lying"]), float(saved["seen"])
+    except (KeyError, TypeError, ValueError, OverflowError): return 0.0, None
+    return (min(1.0, max(0.0, lying)), seen) if math.isfinite(lying) and math.isfinite(seen) else (0.0, None)
+
+def remember(path, lying, seen):
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps({"lying": lying, "seen": seen}))
+    tmp.replace(path)
+
+def current(folder, lat, lon, when, pretend=False):
+    """Weather at a place, or None when it is unknown. `pretend`: `when` is not the present, so do not remember its snow."""
     lat, lon = round(lat, 1), round(lon, 1)
-    path = folder / f"weather_{lat}_{lon}.json"
+    path, snow = folder / f"weather_{lat}_{lon}.json", folder / f"snow_{lat}_{lon}.json"
+    now, (saved, seen) = time.time(), remembered(snow)
+    lying = saved
+    broken = ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError
+    if seen is not None:                                # the old forecast knows the hours since the last look
+        try: lying = replay(lying, load(path).get("series", []), seen, now)
+        except broken: lying = 0.0
+        if now - seen >= 3600:                          # save it before the new forecast replaces the old one
+            remember(snow, lying, now)
+            saved, seen = lying, now
     series = refresh(path, lat, lon)
-    for old in folder.glob("weather_*.json"):           # places no longer in use
-        if old != path and time.time() - old.stat().st_mtime > 86400: old.unlink(missing_ok=True)
-    try: return at(series, when)
-    except (ValueError, KeyError, TypeError, AttributeError): return None
+    for old in (*folder.glob("weather_*.json"), *folder.glob("snow_*.json")):    # places no longer in use
+        if old not in (path, snow) and time.time() - old.stat().st_mtime > 86400: old.unlink(missing_ok=True)
+    try:
+        w = at(series, when)
+        if not w: return None
+        if pretend:                                     # what will lie there then; for the past, only what falls at that time
+            lying = replay(settle(lying, at(series, datetime.fromtimestamp(now, timezone.utc))), series, now, when.timestamp()) if when.timestamp() > now else 0.0
+        lying = settle(lying, w)
+    except broken: return None
+    if not pretend and (seen is None or lying != saved or not 0 <= now - seen < 600): remember(snow, lying, now)
+    return w._replace(lying=lying)

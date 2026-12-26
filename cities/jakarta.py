@@ -107,7 +107,7 @@ def paint(s):
     s.trees(600, 1000, 12, 20, -3, seed=8, gap=9)
     s.depth(0)
     s.ground(0.4, s.bottom, (74, 112, 62), (132, 168, 92))     # Merdeka Square
-    s.poly([(470, -1), (530, -1), (530 - 1.0 * s.bottom, s.bottom), (470 + 1.0 * s.bottom, s.bottom)], s.mat((222, 206, 182)))
+    s.poly([(470, -1), (530, -1), (530 - 1.0 * s.bottom, s.bottom), (470 + 1.0 * s.bottom, s.bottom)], s.land((222, 206, 182)))
     for i in range(1, 9):
         y = -2 - 1.9 * i ** 1.55
         s.line([(470 + y, y), (530 - y, y)], 0.5, s.mat((190, 172, 150)))

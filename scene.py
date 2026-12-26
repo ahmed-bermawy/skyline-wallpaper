@@ -10,12 +10,14 @@ import math, random
 from PIL import Image, ImageDraw, ImageFilter
 
 
+SNOW = (246, 249, 254)                                  # in full daylight
+
 def lerp(a, b, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
 class Scene:
-    def __init__(self, img, W, H, horizon, hor, sun_x, sun_alt, shade, lit, cap, sun_left, gloom=0.0):
+    def __init__(self, img, W, H, horizon, hor, sun_x, sun_alt, shade, lit, cap, sun_left, gloom=0.0, snow=0.0):
         self.img, self.W, self.H, self.horizon = img, W, H, horizon
         self.hor, self.sun_x, self.sun_alt = hor, sun_x, sun_alt
         self.shade, self.lit, self.cap, self.sun_left = shade, lit, cap, sun_left
@@ -26,6 +28,7 @@ class Scene:
         self.day = max(0.0, min(1.0, (sun_alt + 4) / 14))      # 0 at night .. 1 in full sun
         self.night = max(0.0, min(1.0, (2 - sun_alt) / 8))     # how strongly lamps glow
         self.gloom = gloom                                     # 0 clear .. 1 under dark clouds
+        self.snow = snow                                       # snow lying on everything: 0 none .. 1 deep
         self.painted, self.haze, self.flood = False, 0.0, 0.0
         self.beams = []                                        # pixel outlines of the beams of light
         self.d = ImageDraw.Draw(img, "RGBA")
@@ -79,6 +82,54 @@ class Scene:
             rr = r * k * self.u
             self.d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=color + (int(a * self.night * strength),))
 
+    # ----- snow -----
+    # The shapes below put snow on themselves. Without snow, none of this draws or changes anything.
+    def white(self):
+        """Snow in the present light: brighter than the rest under clouds, and never floodlit, so that it stays blue at night."""
+        kept = self.flood, self.gloom
+        self.flood, self.gloom = 0.0, self.gloom * 0.45
+        try: seen = self.mat(SNOW)
+        finally: self.flood, self.gloom = kept
+        grey = sum(seen) / 3                                   # snow is white in the winter sun and under clouds; only a sunset colours it
+        neutral = max(min(1.0, self.gloom * 1.4), min(1.0, 1.1 * self.day))
+        return lerp(seen, (grey * 0.98, grey, min(255, grey * 1.04)), neutral * (1 - self.night))
+
+    def snowed(self, color, share=1.0):
+        """A colour that is already lit, under the lying snow; `share` is how white deep snow can make it."""
+        return lerp(color, self.white(), (0.3 + 0.7 * self.snow) * share) if self.snow else color
+
+    def land(self, color, share=0.94):
+        """Like mat(), for ground that turns white in snow. Never for water."""
+        return self.snowed(self.mat(color), share)
+
+    def snowcap(self, x, w, y, y1=None):
+        """Snow on a flat roof from x to x + w at height y, or on a slanted one that ends at height y1."""
+        if not self.snow or w <= 0: return
+        y1 = y if y1 is None else y1
+        t, e = min(0.5 + 1.7 * self.snow, w * 0.3), min(0.7, w * 0.12)
+        self.poly([(x - 0.2, y), (x + e * 0.4, y + t * 0.75), (x + e * 1.6, y + t), (x + w - e * 1.6, y1 + t), (x + w - e * 0.4, y1 + t * 0.75), (x + w + 0.2, y1)], self.white())
+
+    def roof(self, pts, color):
+        """Sloping roof with this outline. The snow slides off its lower edge, so some of its colour always shows."""
+        self.poly(pts, self.mat(color))
+        if not self.snow: return
+        low, high = min(y for _, y in pts), max(y for _, y in pts)
+        cut = low + (high - low) * (0.2 + 0.45 * (1 - self.snow))
+        out = []
+        for (xa, ya), (xb, yb) in zip(pts, pts[1:] + pts[:1]):     # keep what is above the cut
+            if ya >= cut: out.append((xa, ya))
+            if (ya - cut) * (yb - cut) < 0: out.append((xa + (xb - xa) * (cut - ya) / (yb - ya), cut))
+        if len(out) > 2: self.poly(out, self.white())
+
+    def drift(self, cx, y, prof, steep=0.3):
+        """Snow on anything symmetrical, given as for solid(): along both edges where the outline leans in, more on the left."""
+        if not self.snow: return
+        for (w0, h0), (w1, h1) in zip(prof, prof[1:]):
+            if w0 - w1 <= steep * abs(h1 - h0): continue
+            for side, k in ((-1, 0.22 + 0.4 * self.snow), (1, 0.1 + 0.25 * self.snow)):
+                self.poly([(cx + side * w0, y + h0), (cx + side * w1, y + h1), (cx + side * w1 * (1 - k), y + h1), (cx + side * w0 * (1 - k), y + h0)], self.white())
+        if prof[-1][0] > 0: self.snowcap(cx - prof[-1][0], 2 * prof[-1][0], y + prof[-1][1])
+
     # ----- architecture -----
     def block(self, x, w, h, y=0, color=None, windows=False, split=0.6):
         """Box with a lit and a shaded face. windows=True adds lights after sunset."""
@@ -86,6 +137,7 @@ class Scene:
         f = split if self.sun_left else 1 - split
         self.rect(x, y, w * f, h, left)
         self.rect(x + w * f, y, w * (1 - f), h, right)
+        self.snowcap(x, w, y + h)
         if windows: self.windows(x, y, w, h)
 
     def windows(self, x, y, w, h, step=2.6, chance=0.45):
@@ -108,6 +160,11 @@ class Scene:
             prof.append((r * math.cos(a), yy + (h * 0.18 * (i / 18) ** 6 if pointed else 0)))
         self.poly([(cx - hw, y + yy) for hw, yy in prof] + [(cx, y)], left)
         self.poly([(cx + hw, y + yy) for hw, yy in prof] + [(cx, y)], right)
+        if self.snow:                                          # it slides off the steep sides
+            on = [(hw, yy) for hw, yy in prof if hw <= r * (0.6 + 0.3 * self.snow)]
+            hw, yy = on[0]
+            edge = [(cx + hw * t, y + yy + (0.05 * h if i % 2 else -0.03 * h) * (abs(t) < 1)) for i, t in enumerate((1, 0.7, 0.4, 0.1, -0.2, -0.55, -0.8, -1))]
+            self.poly([(cx - a, y + b) for a, b in on] + [(cx + a, y + b) for a, b in on[::-1]] + edge[1:-1], self.white())
         if finial:
             top = y + prof[-1][1]
             self.line([(cx, top), (cx, top + max(1.6, r * 0.3))], 0.35, self.cap)
@@ -147,6 +204,7 @@ class Scene:
         for i in range(n):
             self.arch(x + bay * (i + 0.5), y, bay * 0.55, h * 0.72)
         self.rect(x, y + h, w, 0.8)
+        self.snowcap(x, w, y + h + 0.8)
 
     def battlement(self, x, w, h, y=0, tooth=1.6, color=None, split=0.72):
         """Fortress wall with crenellations. Give it the split of the block() it stands on."""
@@ -156,6 +214,7 @@ class Scene:
         for i in range(n):
             tx = x + (w - tooth * (2 * n - 1)) / 2 + i * tooth * 2
             self.rect(tx, y + h, tooth, tooth, left if (tx - x) / w < (split if self.sun_left else 1 - split) else right)
+            self.snowcap(tx, tooth, y + h + tooth)
 
     # ----- surroundings -----
     def houses(self, x0, x1, lo, hi, seed=1, windows=True, color=(206, 186, 158)):
@@ -181,7 +240,7 @@ class Scene:
         top = max(pts)
         n = len(pts) - 1
         line = [(x0 + (x1 - x0) * i / n, max(0.0, p) / top * h) for i, p in enumerate(pts)]
-        col = lerp(self.shade, self.hor, fade)
+        col = lerp(self.snowed(self.shade, 0.6), self.hor, fade)
         self.poly([(x0, 0)] + line + [(x1, 0)], col)
         if snow:
             white = lerp(col, (245, 246, 252), 0.35 + 0.35 * self.day)
@@ -196,7 +255,7 @@ class Scene:
             self.line([(x + 0.4 * k, h), (x + (0.4 + dx) * k, h - dy * k)], 0.45 * k)
 
     def cypress(self, x, h=9.0):
-        self.poly([(x - h * 0.11, 0), (x - h * 0.13, h * 0.35), (x, h), (x + h * 0.13, h * 0.35), (x + h * 0.11, 0)])
+        self.poly([(x - h * 0.11, 0), (x - h * 0.13, h * 0.35), (x, h), (x + h * 0.13, h * 0.35), (x + h * 0.11, 0)], self.snowed(self.shade, 0.5))
 
     def water(self, x0=0, bend=0, boats=()):
         """Water from x0 to the right edge. Call it from foreground(). boats: (x, size) sails."""
@@ -266,9 +325,16 @@ class Scene:
     def ground(self, y0, y1, near, far=None):
         """Strip of land from height y0 down to y1, shading from `far` to `near`."""
         top, bottom = int(self.pt(0, y0)[1]), int(self.pt(0, y1)[1])
-        far, near = self.mat(far or near), self.mat(near)
+        bare = self.mat(near)
+        far, near = self.land(far or near), self.land(near)
         for y in range(top, bottom):
             self.d.line([(0, y), (self.W, y)], fill=lerp(far, near, (y - top) / max(1, bottom - top)))
+        if 0 < self.snow < 0.5:                                # bare patches in thin snow
+            rnd = random.Random(23)
+            for _ in range(int(150 * (1 - 2 * self.snow) * (y0 - y1) / 100)):
+                k = rnd.random() ** 1.5
+                x, y, w = rnd.uniform(0, 1000), y0 + (y1 - y0) * k, rnd.uniform(6, 20) * (0.5 + 1.6 * k)
+                self.poly(self.curve(x, y, w, min(w * 0.12, y0 - y), 0, 360), bare + (90,))
 
     def dim_bottom(self, y0=-30, strength=0.6):
         """Darken towards the bottom edge, so the prayer times stay readable. Call it last."""
@@ -321,6 +387,7 @@ class Scene:
                     self.rect(x + 1 + i * 2.5, yy, 1.15, 1.7, fill)
                 self.rect(x, yy - 0.8, w, 0.3, slab)
             self.rect(x - 0.3, y + h, w + 0.6, 0.7, slab)
+            self.snowcap(x - 0.3, w + 0.6, y + h + 0.7)
             if rnd.random() < 0.6: self.rect(x + w * rnd.uniform(0.15, 0.6), y + h, 2.6, rnd.uniform(1.6, 3))
             x += w + rnd.choice([0, 0, 0.8, 2.5])
 
@@ -335,6 +402,13 @@ class Scene:
                 cx, cy = x + (rnd.uniform(-spread, spread) + side * off) * h, y + h * (0.62 + off * 0.7 + rnd.uniform(-0.16, 0.16))
                 r = h * rnd.uniform(0.13, 0.2)
                 (a, b), (c, d) = self.pt(cx - r, cy + r * 0.85), self.pt(cx + r, cy - r * 0.85)
+                self.d.ellipse([a, b, c, d], fill=fill)
+        if self.snow:
+            flakes, fill = random.Random(int(x * 13) + 1), self.white()
+            for _ in range(int(5 + 11 * self.snow)):           # on the upper side of the crown
+                a, r = math.radians(flakes.uniform(15, 165)), h * flakes.uniform(0.08, 0.12 + 0.05 * self.snow)
+                cx, cy = x + math.cos(a) * h * 0.4 * flakes.uniform(0.3, 1), y + h * (0.62 + 0.27 * math.sin(a) * flakes.uniform(0.6, 1))
+                (a, b), (c, d) = self.pt(cx - r, cy + r * 0.6), self.pt(cx + r, cy - r * 0.6)
                 self.d.ellipse([a, b, c, d], fill=fill)
 
     def trees(self, x0, x1, lo, hi, y=0, seed=1, gap=5):
@@ -351,7 +425,7 @@ class Scene:
         self.poly([(x - w * 1.3, y), (top - w * 0.8, y + h), (top + w * 0.8, y + h), (x + w * 1.3, y)], self.mat((118, 90, 72)))
         rnd = random.Random(int(x * 7 + h))
         for tone in ((52, 74, 58), (88, 116, 72)):
-            fill = self.mat(tone)
+            fill = self.land(tone, 0.7 if tone[0] > 60 else 0.2)
             for i in range(11):
                 a = math.radians(-28 + 236 * i / 10 + rnd.uniform(-7, 7))
                 reach = h * rnd.uniform(0.34, 0.42)
@@ -396,6 +470,7 @@ class Scene:
         a, b = prof[0][1], prof[-1][1]
         self.poly([(cx - hw, y + h) for hw, h in prof] + [(cx, y + b), (cx, y + a)], left)
         self.poly([(cx + hw, y + h) for hw, h in prof] + [(cx, y + b), (cx, y + a)], right)
+        self.drift(cx, y, prof)
 
     def panes(self, x, y, w, h, step=2.7, chance=0.42, color=(255, 214, 140)):
         """Lit office windows, only at night; they dim with depth()."""
@@ -421,6 +496,7 @@ class Scene:
         for i in range(1, n):
             self.line([(x + w * i / n, y), (x + w * i / n, top(i / n))], 0.28, seam)
         self.panes(x, y, w, h, chance=chance)
+        self.snowcap(x, w, top(0), top(1))
 
     def skyline(self, x0, x1, lo, hi, seed=1, colors=((136, 172, 204), (164, 190, 208), (112, 146, 184), (196, 200, 204), (212, 196, 172)), y=0):
         """Row of modern towers with different roofs."""
@@ -433,7 +509,7 @@ class Scene:
             if kind == 0:
                 self.glass(x + w * 0.2, w * 0.6, h * 0.12, y + h, c)
                 self.line([(x + w / 2, y + h * 1.12), (x + w / 2, y + h * 1.25)], 0.4)
-            elif kind == 4: self.rect(x - 0.4, y + h, w + 0.8, 1, self.mat(lerp(c, (255, 255, 255), 0.4)))
+            elif kind == 4: self.rect(x - 0.4, y + h, w + 0.8, 1, self.mat(lerp(c, (255, 255, 255), 0.4))); self.snowcap(x - 0.4, w + 0.8, y + h + 1)
             x += w + rnd.choice([0, 1.5, 4, 7])
 
     def mountain(self, x0, x1, h, y=0, seed=1, color=(178, 142, 116), rough=0.42, peak=0.5, snow=0.0):
@@ -452,7 +528,7 @@ class Scene:
         split(int(n * peak), n, rough)
         top = max(pts)
         ridge = [(x0 + (x1 - x0) * i / n, y + h * p / top) for i, p in enumerate(pts)]
-        self.poly([(x0, y)] + ridge + [(x1, y)], self.mat(color))
+        self.poly([(x0, y)] + ridge + [(x1, y)], self.land(color, 0.85))
         away = -1 if self.sun_left else 1                      # shaded slopes face away from the sun
         dark = self.mat(lerp(color, (52, 50, 88), 0.5)) + (120,)
         for i in range(0, n, 4):
@@ -489,6 +565,7 @@ class Scene:
     def cypress_tree(self, x, h, y=0, color=(66, 92, 68)):
         prof = [(h * 0.02, 0), (h * 0.09, h * 0.08), (h * 0.12, h * 0.3), (h * 0.09, h * 0.62), (h * 0.04, h * 0.88), (0, h)]
         self.solid(x, y, prof, color)
+        self.drift(x, y, prof, 0.05)
 
     def flag(self, x, y, h, bands, w=None, hoist=None):
         """Flagpole of height h; bands are colours from the top, hoist an optional upright band at the pole."""
@@ -520,7 +597,7 @@ class Scene:
             x = x0
             while x < x1:
                 w, h = rnd.uniform(5, 11), rnd.uniform(lo, hi) * (1 if tone[0] < 150 else 0.65)
-                self.poly([(x, y - 1), (x + w * 0.12, y + h * 0.7), (x + w * 0.45, y + h), (x + w * 0.85, y + h * 0.6), (x + w, y - 1)], self.mat(tone))
+                self.poly([(x, y - 1), (x + w * 0.12, y + h * 0.7), (x + w * 0.45, y + h), (x + w * 0.85, y + h * 0.6), (x + w, y - 1)], self.land(tone, 0.8))
                 x += w * 0.72
 
     def boat(self, x, y, k, color, flip=False):

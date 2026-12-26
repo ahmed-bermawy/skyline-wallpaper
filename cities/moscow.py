@@ -41,6 +41,7 @@ def onion(s, x, y, r, h, a, b=None, twist=0.0, n=14):
             if edges[0] == edges[1]: continue
             f = 0.86 + 0.14 * sun * math.sin(math.radians(mid))
             s.poly(edges[0] + edges[1][::-1], s.mat(tuple(int(c * f) for c in (a if i % 2 == 0 else b))))
+        s.drift(x, y, [(r * w, h * t) for w, t in ONION])
     cross(s, x, y + h, h * 0.42)
 
 
@@ -85,6 +86,7 @@ def st_basil(s, x, y):
     s.block(x - 68, 136, 13, y, BRICK, split=0.9)              # the gallery around them
     for i in range(14): s.arch(x - 61.6 + i * 9.4, y + 1.6, 5.4, 8.6)
     s.rect(x - 69, y + 12.4, 138, 1.6, s.mat(WHITE))
+    s.snowcap(x - 69, 138, y + 14)
     for a in (-60, 60):                                        # tented porches
         s.block(x + a - 7, 14, 17, y, WHITE)
         s.arch(x + a, y, 7, 13)
@@ -115,6 +117,7 @@ def spasskaya(s, x, y):
     s.line([(x, y + 75), (x + 3.8, y + 72.6)], 0.8, s.mat(GOLD))
     s.glow(x, y + 75, 5, (255, 220, 130), 0.4)
     s.rect(x - 13.4, y + 86.4, 26.8, 1.6, s.mat(WHITE))
+    s.snowcap(x - 13.4, 26.8, y + 88)
     s.block(x - 8.6, 17.2, 13, y + 88, BRICK)
     for a in (-4.6, 0, 4.6): s.arch(x + a, y + 90, 3, 9)
     s.rect(x - 9.6, y + 101, 19.2, 1.4, s.mat(WHITE))
@@ -140,6 +143,7 @@ def kremlin_wall(s, x0, x1, y):
     c, x = s.mat(WALL), x0 + 1
     while x < x1 - 3:                                          # swallowtail merlons
         s.poly([(x, y + 15), (x, y + 20), (x + 1.3, y + 18.2), (x + 2.6, y + 20), (x + 2.6, y + 15)], c)
+        for a in (0, 1.3): s.snowcap(x + a, 1.3, y + 20 - a * 1.38, y + 18.2 + a * 1.38)
         x += 4.2
 
 
@@ -151,10 +155,11 @@ def palace(s, x, y):
     for i in range(20):
         s.arch(x + 6 + i * 6.8, y + 3, 3.4, 9)
         s.arch(x + 6 + i * 6.8, y + 17, 3.4, 11)
+    s.snowcap(x - 1, 144, y + 32.8)
     s.block(x + 50, 42, 40, y, YELLOW)
     for i in range(5): s.arch(x + 56 + i * 7.5, y + 17, 4, 17)
     s.rect(x + 49, y + 39, 44, 1.8, s.mat(WHITE))
-    s.poly([(x + 51, y + 41), (x + 57, y + 53), (x + 85, y + 53), (x + 91, y + 41)], s.mat(GREEN))
+    s.roof([(x + 51, y + 41), (x + 57, y + 53), (x + 85, y + 53), (x + 91, y + 41)], GREEN)
     s.line([(x + 71, y + 53), (x + 71, y + 66)], 0.5)
     s.flag(x + 71, y + 66, 6, ((246, 246, 246), (52, 92, 178), (206, 54, 54)), 9)
 
@@ -216,6 +221,7 @@ def stalin_tower(s, x, y):
                 lit = s.night > 0.4 and (i * 5 + j * 3 + w) % 4 == 0
                 s.rect(x + a + 1.8 + i * 4.4, y + 4 + j * 6, 1.6, 3.2, (255, 212, 140) if lit else s.mat((150, 134, 118)))
         s.rect(x + a - 0.6, y + h - 0.8, w + 1.2, 1.5, s.mat((238, 226, 202)))
+        s.snowcap(x + a - 0.6, w + 1.2, y + h + 0.7)
         for e in (1.6, w - 1.6): s.solid(x + a + e, y + h, [(1.4, 0), (1.1, 5), (0, 11)], STONE)
     s.block(x - 8.6, 17.2, 13, y + 110, STONE)
     for d in (-4.6, 0, 4.6): s.arch(x + d, y + 112, 2.6, 8)
@@ -250,7 +256,7 @@ def paint(s):
     s.trees(0, 300, 10, 18, 0, seed=2, gap=8)
     s.trees(790, 1000, 10, 18, 0, seed=3, gap=8)
     s.depth(0.1)
-    s.poly([(262, 0), (290, 12), (560, 12), (600, 0)], s.mat((88, 122, 76)))               # the Kremlin hill
+    s.poly([(262, 0), (290, 12), (560, 12), (600, 0)], s.land((88, 122, 76)))               # the Kremlin hill
     s.floodlight(0.65)
     palace(s, 302, 14)
     ivan_bell_tower(s, 506, 14)
@@ -269,8 +275,8 @@ def paint(s):
     s.depth(0.03)
     s.trees(0, 262, 7, 12, 0, seed=6, gap=10)
     s.trees(796, 1000, 7, 12, 0, seed=7, gap=10)
-    s.rect(0, -7, 1000, 8, s.mat((176, 160, 146)))             # the granite embankment
-    s.rect(0, 0.6, 1000, 1.1, s.mat((218, 206, 192)))
+    s.rect(0, -7, 1000, 8, s.land((176, 160, 146)))             # the granite embankment
+    s.rect(0, 0.6, 1000, 1.1, s.land((218, 206, 192)))
     for x in range(0, 1000, 16): s.rect(x, -7, 0.5, 7, s.mat((146, 130, 120)))
     for x in range(12, 1000, 28): s.lamp(x, 8, 0.6, 0.6)
     s.crowd(16, 640, 800, 2, 0, seed=5)

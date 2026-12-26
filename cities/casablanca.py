@@ -43,7 +43,7 @@ def minaret(s, x, y):
     s.rect(x - 7.5, y + 137, 15, 4, s.mat(TILE))
     for i in range(4):
         s.poly([(x - 7.4 + i * 4.2, y + 142), (x - 6.4 + i * 4.2, y + 145), (x - 5.4 + i * 4.2, y + 142)], s.mat(STONE))
-    s.poly([(x - 6, y + 142), (x, y + 149), (x + 6, y + 142)], s.mat(TILE))
+    s.roof([(x - 6, y + 142), (x, y + 149), (x + 6, y + 142)], TILE)
     gold = s.mat((230, 178, 74))
     for b, r in ((151, 2.3), (155.4, 1.7), (158.6, 1.1)):
         s.poly(s.curve(x, y + b, r, r, 0, 360, 14), gold)
@@ -62,11 +62,11 @@ def prayer_hall(s, x, y):
     s.rect(x - 1, y + 30, 216, 1.6, s.mat(WHITE))
     for i in range(43):
         s.poly([(x + i * 5, y + 31.6), (x + 1.2 + i * 5, y + 34), (x + 2.4 + i * 5, y + 31.6)], s.mat(STONE))
-    s.poly([(x + 6, y + 32), (x + 18, y + 40), (x + 196, y + 40), (x + 208, y + 32)], s.mat(TILE))
+    s.roof([(x + 6, y + 32), (x + 18, y + 40), (x + 196, y + 40), (x + 208, y + 32)], TILE)
     s.block(x + 30, 154, 13, y + 38, STONE, split=0.88)
     for i in range(14):
         s.arch(x + 36.5 + i * 10.9, y + 40, 5, 8.4)
-    s.poly([(x + 24, y + 51), (x + 42, y + 63), (x + 172, y + 63), (x + 190, y + 51)], s.mat(TILE))
+    s.roof([(x + 24, y + 51), (x + 42, y + 63), (x + 172, y + 63), (x + 190, y + 51)], TILE)
     for i in range(24):
         s.line([(x + 26 + i * 7, y + 51), (x + 44 + i * 5.5, y + 63)], 0.35, s.mat((26, 108, 88)))
     s.rect(x + 42, y + 62.4, 130, 1.6, s.mat((206, 226, 200)))
@@ -115,13 +115,13 @@ def paint(s):
     el_hank(s, 938, 0)
     s.floodlight(0)
     s.depth(0.03)
-    s.rect(0, -8, 1000, 8.6, s.mat((206, 190, 164)))
-    s.rect(0, 0.2, 1000, 0.9, s.mat((244, 234, 214)))
+    s.rect(0, -8, 1000, 8.6, s.land((206, 190, 164)))
+    s.rect(0, 0.2, 1000, 0.9, s.land((244, 234, 214)))
     for i, x in enumerate(range(10, 470, 26)):
         s.date_palm(x + i * 7 % 9, 16 + i * 5 % 8, -1)
     for x in range(20, 470, 32):
         s.lamp(x, 8, 0, 0.6)
-    s.rect(486, -9, 400, 11, s.mat((226, 208, 176)))           # the terrace standing in the sea
+    s.rect(486, -9, 400, 11, s.land((226, 208, 176)))           # the terrace standing in the sea
     for i in range(20):
         s.arch(496 + i * 20, -9, 11, 8, s.mat((120, 112, 112)))
     s.rect(485, 1.4, 402, 1.2, s.mat(WHITE))

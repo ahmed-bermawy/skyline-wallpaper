@@ -101,7 +101,7 @@ def paint(s):
     s.trees(0, 300, 9, 15, -5, seed=8, gap=17)
     s.depth(0)
     s.ground(0.4, s.bottom, (98, 116, 72), (148, 168, 98))     # lawns of Azadi Square
-    s.poly([(290, 0.4), (610, 0.4), (610 - 1.9 * s.bottom, s.bottom), (290 + 1.9 * s.bottom, s.bottom)], s.mat((222, 210, 190)))
+    s.poly([(290, 0.4), (610, 0.4), (610 - 1.9 * s.bottom, s.bottom), (290 + 1.9 * s.bottom, s.bottom)], s.land((222, 210, 190)))
     for i in range(-9, 10):                                    # patterned paving, after the inside of a Persian dome
         s.line([(450 + i * 17, 0.4), (450 + i * (17 - 0.22 * s.bottom), s.bottom)], 0.4, s.mat((184, 170, 154)))
     for r in range(1, 7):

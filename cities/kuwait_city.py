@@ -114,8 +114,8 @@ def paint(s):
     s.floodlight(0)
     s.depth(0.03)
     s.trees(0, 1000, 6, 10, 0, seed=6, gap=8)
-    s.rect(0, -7, 1000, 7.4, s.mat((226, 208, 178)))
-    s.rect(0, 0.2, 1000, 0.9, s.mat((246, 236, 214)))
+    s.rect(0, -7, 1000, 7.4, s.land((226, 208, 178)))
+    s.rect(0, 0.2, 1000, 0.9, s.land((246, 236, 214)))
     for i, x in enumerate(range(12, 1000, 29)):
         if not 150 < x < 330: s.date_palm(x + i * 7 % 9, 14 + i * 5 % 8, -1)
     for x in range(360, 1000, 34):

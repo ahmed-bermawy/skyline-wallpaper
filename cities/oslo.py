@@ -17,7 +17,7 @@ FLATS = ((234, 214, 178), (206, 132, 100), (240, 232, 214), (188, 102, 84), (222
 def holmenkollen(s, x, y, k):
     """The ski jump: a steel beam that leans out of the forest and sweeps down."""
     P = lambda *pts: [(x + a * k, y + b * k) for a, b in pts]
-    steel, dark = s.mat((236, 242, 248)), s.mat((150, 166, 184))
+    steel, dark = s.land((236, 242, 248)), s.mat((150, 166, 184))
     s.poly(P((14, -6), (22, -6), (6, 45), (-1, 45)), dark)
     curve = [(-3, 47), (6, 38), (16, 26), (27, 16), (40, 9), (54, 6)]
     s.poly(P(*curve, (54, 3), (40, 5), (27, 11), (15, 20), (4, 32), (-6, 43)), steel)
@@ -32,14 +32,17 @@ def city_hall(s, x, y):
     for i in range(22):
         for j in range(3): s.rect(x - 68 + i * 6.3, y + 6 + j * 9, 2.4, 5, (255, 212, 140) if s.night > 0.4 and (i * 7 + j * 5) % 3 else s.mat((92, 66, 66)))
     s.rect(x - 73, y + 33.4, 146, 1.6, s.mat((206, 140, 112)))
+    s.snowcap(x - 73, 146, y + 35)
     s.block(x - 24, 48, 44, y, BRICK)
     for i in range(7): s.rect(x - 20 + i * 6.2, y + 12, 3, 26, (255, 212, 140) if s.night > 0.4 else s.mat((92, 66, 66)))
     s.rect(x - 25, y + 43, 50, 1.6, s.mat((206, 140, 112)))
+    s.snowcap(x - 25, 50, y + 44.6)
     for i in range(5): s.rect(x - 19 + i * 8.6, y, 4.6, 8, s.mat((84, 62, 62)))
     for side in (-1, 1):                                       # the two square towers
         cx = x + side * 39
         s.block(cx - 17, 34, 100, y, BRICK, split=0.72)
         s.rect(cx - 17.6, y + 98, 35.2, 2.4, s.mat((206, 140, 112)))
+        s.snowcap(cx - 17.6, 35.2, y + 100.4)
         for i in range(4):
             for j in range(9): s.rect(cx - 13.4 + i * 7.4, y + 40 + j * 5.6, 2.2, 3.2, (255, 212, 140) if s.night > 0.4 and (i * 3 + j * 5 + side) % 4 == 0 else s.mat((96, 58, 54)))
     cx, cy = x + 39, y + 89                                    # the great clock on the eastern tower
@@ -71,17 +74,18 @@ def spire(s, x, y, w, h, top):
 
 def akershus(s, x, y):
     rnd = random.Random(7)
-    s.poly([(x - 104, y), (x - 88, y + 11), (x - 40, y + 21), (x + 50, y + 21), (x + 86, y + 12), (x + 104, y)], s.mat((104, 128, 84)))     # the headland
+    s.poly([(x - 104, y), (x - 88, y + 11), (x - 40, y + 21), (x + 50, y + 21), (x + 86, y + 12), (x + 104, y)], s.land((104, 128, 84)))     # the headland
     s.trees(x - 96, x + 100, 8, 14, y + 3, seed=12, gap=8)
     s.poly([(x - 92, y + 4), (x - 92, y + 16), (x - 46, y + 16), (x - 46, y + 25), (x + 58, y + 25), (x + 58, y + 17), (x + 92, y + 17), (x + 92, y + 4)], s.mat(STONE))
     s.line([(x - 92, y + 16), (x - 46, y + 16), (x - 46, y + 25), (x + 58, y + 25), (x + 58, y + 17), (x + 92, y + 17)], 1.2, s.mat((206, 192, 170)))
+    for a, w, b in ((-92, 46, 16), (-46, 104, 25), (58, 34, 17)): s.snowcap(x + a, w, y + b + 0.5)
     for _ in range(70): s.rect(x + rnd.uniform(-90, 88), y + rnd.uniform(5, 15), rnd.uniform(1.6, 3.6), 0.9, s.mat(rnd.choice(((150, 136, 122), (196, 180, 160)))))
     s.block(x - 40, 80, 27, y + 25, PLASTER, split=0.8)        # the castle's wings
     for i in range(10):
         for j in range(2): s.arch(x - 35 + i * 7.6, y + 29 + j * 11, 2.6, 5.6)
-    s.poly([(x - 42, y + 52), (x - 34, y + 65), (x + 34, y + 65), (x + 42, y + 52)], s.mat(SLATE))
+    s.roof([(x - 42, y + 52), (x - 34, y + 65), (x + 34, y + 65), (x + 42, y + 52)], SLATE)
     s.block(x + 40, 22, 20, y + 23, STONE)
-    s.poly([(x + 38, y + 43), (x + 51, y + 54), (x + 64, y + 43)], s.mat((176, 88, 66)))
+    s.roof([(x + 38, y + 43), (x + 51, y + 54), (x + 64, y + 43)], (176, 88, 66))
     for a in (46, 55): s.arch(x + a, y + 28, 2.6, 6)
     spire(s, x - 24, y + 25, 6.4, 40, 34)
     spire(s, x + 26, y + 25, 6.4, 40, 34)
@@ -92,7 +96,7 @@ def akershus(s, x, y):
 
 def opera(s, x, y):
     """White marble that climbs out of the fjord, around a hall of glass."""
-    white, shade = s.mat(MARBLE), s.mat((204, 214, 226))
+    white, shade = s.land(MARBLE), s.land((204, 214, 226), 0.6)
     s.block(x + 104, 74, 54, y + 6, (226, 230, 236), split=0.8)                            # fly tower
     for i in range(12): s.rect(x + 107 + i * 5.4, y + 10, 0.5, 48, shade)
     s.poly([(x + 44, y + 6), (x + 44, y + 21), (x + 60, y + 40), (x + 196, y + 34), (x + 182, y + 6)], (246, 206, 134) if s.night > 0.4 else s.mat(GLASS))
@@ -123,6 +127,7 @@ def munch(s, x, y):
     left, right = s.faces((176, 188, 196))
     s.poly([(x, y), (x, y + 72), (x - 13, y + 96), (x - 13, y + 102), (x + 20, y + 102), (x + 34, y + 72), (x + 34, y)], left)
     s.poly([(x + 26, y), (x + 26, y + 72), (x + 13, y + 102), (x + 20, y + 102), (x + 34, y + 72), (x + 34, y)], right)
+    s.snowcap(x - 13, 33, y + 102)
     for j in range(17): s.line([(x, y + 4 + j * 4.2), (x + 34, y + 4 + j * 4.2)], 0.4, s.mat((220, 230, 236)))
     s.poly([(x - 1.4, y + 74), (x - 11.6, y + 94), (x + 19, y + 94), (x + 29, y + 74)], (255, 222, 158) if s.night > 0.4 else s.mat((94, 128, 150)))
 
@@ -175,10 +180,10 @@ def paint(s):
     s.depth(0.03)
     s.trees(96, 136, 9, 13, 0, seed=8, gap=8)
     s.trees(282, 356, 9, 13, 0, seed=9, gap=8)
-    s.rect(0, -7, 372, 8, s.mat((170, 160, 150)))
-    s.rect(0, 0.6, 372, 1, s.mat((212, 204, 194)))
-    s.rect(566, -7, 434, 8, s.mat((170, 160, 150)))
-    s.poly([(364, -7), (372, 1), (566, 1), (574, -7)], s.mat((128, 122, 116)))
+    s.rect(0, -7, 372, 8, s.land((170, 160, 150)))
+    s.rect(0, 0.6, 372, 1, s.land((212, 204, 194)))
+    s.rect(566, -7, 434, 8, s.land((170, 160, 150)))
+    s.poly([(364, -7), (372, 1), (566, 1), (574, -7)], s.land((128, 122, 116)))
     for x in list(range(10, 370, 26)) + [582, 606, 630, 960, 984]: s.lamp(x, 8, 0.6, 0.6)
     s.floodlight(0.6)
     opera(s, 640, 1)

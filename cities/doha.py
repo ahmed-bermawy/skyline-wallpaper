@@ -103,8 +103,8 @@ def paint(s):
     s.depth(0.02)
     s.floodlight(0)
     s.trees(0, 690, 6, 10, 0, seed=5, gap=8)
-    s.rect(0, -7, 1000, 7.4, s.mat((222, 206, 180)))
-    s.rect(0, 0, 1000, 0.9, s.mat((244, 234, 214)))
+    s.rect(0, -7, 1000, 7.4, s.land((222, 206, 180)))
+    s.rect(0, 0, 1000, 0.9, s.land((244, 234, 214)))
     for i, x in enumerate(list(range(6, 700, 26)) + [936, 960, 984]):
         s.date_palm(x, 15 + i * 5 % 7, -1)
     for x in range(20, 700, 34):

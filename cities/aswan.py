@@ -13,17 +13,17 @@ ROSE = (216, 160, 126)
 
 def dune(s, pts, foot, seed):
     """A hill of golden sand with a shaded flank and wind lines."""
-    s.poly([(pts[0][0], foot)] + pts + [(pts[-1][0], foot)], s.mat(SAND))
+    s.poly([(pts[0][0], foot)] + pts + [(pts[-1][0], foot)], s.land(SAND))
     peak = max(range(len(pts)), key=lambda i: pts[i][1])
     flank = pts[peak:] if s.sun_left else pts[:peak + 1][::-1]
-    s.poly(flank + [(flank[-1][0], foot), (flank[0][0] + (flank[-1][0] - flank[0][0]) * 0.34, foot)], s.mat((206, 146, 88)))
+    s.poly(flank + [(flank[-1][0], foot), (flank[0][0] + (flank[-1][0] - flank[0][0]) * 0.34, foot)], s.land((206, 146, 88), 0.75))
     rnd = random.Random(seed)
     x0, x1 = pts[0][0], pts[-1][0]
     for _ in range(16):
         x = rnd.uniform(x0 + 20, x1 - 50)
         h = min(b for a, b in pts if abs(a - x) < 60) * rnd.uniform(0.1, 0.8)
-        s.line([(x, h), (x + 16, h + 1.4), (x + 34, h - 0.6)], 0.35, s.mat((250, 210, 144)) + (150,))
-    s.line(pts, 0.7, s.mat((254, 220, 158)))
+        s.line([(x, h), (x + 16, h + 1.4), (x + 34, h - 0.6)], 0.35, s.land((250, 210, 144)) + (150,))
+    s.line(pts, 0.7, s.land((254, 220, 158)))
 
 
 def smooth(points, step=8):
@@ -148,7 +148,7 @@ def boulders(s, x0, x1, y, seed, lo, hi):
 
 def paint(s):
     s.depth(0.6)
-    s.poly([(0, 0)] + smooth([(0, 40), (120, 52), (260, 40), (420, 50), (560, 34), (720, 44), (860, 34), (1000, 46)]) + [(1000, 0)], s.mat((222, 172, 116)))
+    s.poly([(0, 0)] + smooth([(0, 40), (120, 52), (260, 40), (420, 50), (560, 34), (720, 44), (860, 34), (1000, 46)]) + [(1000, 0)], s.land((222, 172, 116)))
     s.depth(0.5)                                               # the lotus tower of the High Dam
     for a, top in ((-7, 4), (-3.4, 0), (3.4, 0), (7, 4)):
         s.poly([(560 + a * 0.7 - 1.6, 34), (560 + a - 1, 88 - top), (560 + a + 1.4, 90 - top), (560 + a * 0.7 + 1.6, 34)], s.mat((240, 232, 216)))
@@ -176,11 +176,11 @@ def paint(s):
         x += w + rnd.uniform(1, 5)
     s.floodlight(0)
     s.depth(0.02)
-    s.rect(0, -7, 1000, 8, s.mat((206, 164, 108)))
-    s.poly([(0, -2)] + [(x, 1.4 + 1.2 * math.sin(x / 31)) for x in range(0, 661, 10)] + [(660, -4), (0, -4)], s.mat((116, 146, 82)))
+    s.rect(0, -7, 1000, 8, s.land((206, 164, 108)))
+    s.poly([(0, -2)] + [(x, 1.4 + 1.2 * math.sin(x / 31)) for x in range(0, 661, 10)] + [(660, -4), (0, -4)], s.land((116, 146, 82)))
     for x in (10, 34, 52, 74, 158, 178, 204, 248, 270, 286, 404, 508, 598, 636):
         s.date_palm(x, rnd.uniform(16, 27), -3, rnd.uniform(-0.06, 0.06))
-    s.poly([(648, -7), (664, 4), (700, 6), (990, 6), (1010, 4), (1010, -7)], s.mat((196, 154, 110)))
+    s.poly([(648, -7), (664, 4), (700, 6), (990, 6), (1010, 4), (1010, -7)], s.land((196, 154, 110)))
     s.floodlight(0.75)
     philae(s, 800, 5)
     s.floodlight(0)

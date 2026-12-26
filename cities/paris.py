@@ -63,7 +63,7 @@ def notre_dame(s, x, y):
     s.block(x + 32, 98, 8, y + 24, STONE, split=0.9)
     for i in range(12):
         s.arch(x + 37 + i * 8, y + 25, 2.6, 6)
-    s.poly([(x + 28, y + 32), (x + 34, y + 47), (x + 124, y + 47), (x + 132, y + 32)], s.mat(ZINC))
+    s.roof([(x + 28, y + 32), (x + 34, y + 47), (x + 124, y + 47), (x + 132, y + 32)], ZINC)
     s.solid(x + 82, y + 46, [(4.4, 0), (3.6, 9), (2, 12), (0, 48)], ZINC)                  # the rebuilt spire
     s.block(x - 26, 58, 46, y, STONE, split=0.85)              # west front
     for dx in (-16, 3, 22):
@@ -140,7 +140,7 @@ def haussmann(s, x0, x1, seed, lo=22, hi=30, y=0):
                 lit = s.night > 0 and rnd.random() < 0.5
                 s.rect(x + 1.4 + i * (w - 1) / n, y + 1.6 + j * 6, 1.8, 3.8, (255, 208, 132, int(225 * s.night * (1 - s.haze))) if lit else s.mat((118, 122, 138)))
             if j: s.rect(x, y + 1 + j * 6, w, 0.6, s.mat((92, 88, 100)))
-        s.poly([(x - 0.6, y + h), (x + 2, y + h + 7), (x + w - 2, y + h + 7), (x + w + 0.6, y + h)], s.mat(ZINC))
+        s.roof([(x - 0.6, y + h), (x + 2, y + h + 7), (x + w - 2, y + h + 7), (x + w + 0.6, y + h)], ZINC)
         for i in range(max(1, n // 2)):                        # dormers
             cx = x + 4 + i * (w - 6) / max(1, n // 2)
             s.rect(cx - 1.2, y + h + 1.4, 2.6, 3.8, s.mat(WHITE))
@@ -178,7 +178,7 @@ def paint(s):
     s.flats(0, 1000, 10, 24, seed=21, colors=(STONE, (230, 212, 180), (214, 200, 180)))
     hill = lambda x: 48 * max(0.0, 1 - abs((x - 640) / 150) ** 2.2)
     s.depth(0.46)
-    s.poly([(490, 0)] + [(x, hill(x)) for x in range(490, 791, 10)] + [(790, 0)], s.mat((128, 146, 104)))
+    s.poly([(490, 0)] + [(x, hill(x)) for x in range(490, 791, 10)] + [(790, 0)], s.land((128, 146, 104)))
     for k, seed in ((0.75, 22), (0.4, 23), (0.1, 24)):
         for x in range(500, 780, 40):
             haussmann(s, x, x + 40, seed + x, 10, 15, hill(x + 20) * k)
@@ -202,9 +202,9 @@ def paint(s):
     s.trees(372, 470, 9, 13, -1, seed=9, gap=11)
     s.trees(576, 756, 9, 14, -1, seed=10, gap=11)
     s.depth(0.02)
-    s.rect(0, -8, 1000, 9, s.mat((214, 200, 172)))
-    s.rect(0, 0.6, 1000, 1, s.mat((246, 238, 218)))
-    s.rect(0, -8, 1000, 2, s.mat((186, 172, 148)))
+    s.rect(0, -8, 1000, 9, s.land((214, 200, 172)))
+    s.rect(0, 0.6, 1000, 1, s.land((246, 238, 218)))
+    s.rect(0, -8, 1000, 2, s.land((186, 172, 148)))
     for x in range(10, 1000, 29):
         s.lamp(x, 8, 0.6, 0.6)
     s.floodlight(0.6)

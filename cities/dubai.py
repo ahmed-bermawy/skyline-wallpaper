@@ -137,8 +137,8 @@ def paint(s):
     s.floodlight(0)
     s.depth(0.04)
     s.trees(0, 1000, 5, 8, 0, seed=8, gap=9)
-    s.rect(0, -7, 1000, 8, s.mat((240, 218, 178)))             # the beach
-    s.rect(0, 0.4, 1000, 0.9, s.mat((250, 238, 212)))
+    s.rect(0, -7, 1000, 8, s.land((240, 218, 178)))             # the beach
+    s.rect(0, 0.4, 1000, 0.9, s.land((250, 238, 212)))
     for i, x in enumerate(range(8, 1000, 31)):
         s.date_palm(x + (i * 7) % 11, 13 + (i * 5) % 7, -1)
     rnd = random.Random(2)

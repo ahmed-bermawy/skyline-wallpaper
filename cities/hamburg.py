@@ -23,7 +23,7 @@ def speicherstadt(s, x0, x1, y):
         w = min(rnd.uniform(40, 50), x1 - x)
         h, c = rnd.uniform(56, 64), rnd.choice((BRICK, DEEP, (190, 100, 74)))
         s.block(x, w, h, y, c, split=0.88)
-        s.poly([(x - 0.5, y + h), (x + 4, y + h + 10), (x + w - 4, y + h + 10), (x + w + 0.5, y + h)], s.mat(COPPER))
+        s.roof([(x - 0.5, y + h), (x + 4, y + h + 10), (x + w - 4, y + h + 10), (x + w + 0.5, y + h)], COPPER)
         n = int(w / 6)
         for j in range(6):
             s.rect(x, y + 8.6 + j * 8.6, w, 0.6, s.mat((216, 140, 108)))
@@ -46,7 +46,7 @@ def st_michael(s, x, y):
     """The Michel: a baroque copper tower, seen from every ship on the Elbe."""
     s.block(x + 6, 62, 30, y, BRICK, split=0.85)
     for i in range(5): s.arch(x + 17 + i * 11, y + 5, 5, 19)
-    s.poly([(x + 4, y + 30), (x + 14, y + 46), (x + 60, y + 46), (x + 70, y + 30)], s.mat(COPPER))
+    s.roof([(x + 4, y + 30), (x + 14, y + 46), (x + 60, y + 46), (x + 70, y + 30)], COPPER)
     s.block(x - 13, 26, 60, y, BRICK)
     for b in (5, 25): s.arch(x, y + b, 8, 15)
     s.rect(x - 14, y + 44, 28, 1.6, s.mat(PALE))
@@ -68,7 +68,7 @@ def rathaus(s, x, y):
         if abs(cx - x) < 11: continue
         s.arch(cx, y + 3, 4, 9)
         s.arch(cx, y + 15, 4, 10)
-    s.poly([(x - 63, y + 28), (x - 57, y + 41), (x + 57, y + 41), (x + 63, y + 28)], s.mat(COPPER))
+    s.roof([(x - 63, y + 28), (x - 57, y + 41), (x + 57, y + 41), (x + 63, y + 28)], COPPER)
     for i in range(12): s.poly([(x - 52 + i * 9 - 1.8, y + 31), (x - 52 + i * 9, y + 36), (x - 52 + i * 9 + 1.8, y + 31)], s.mat((206, 222, 202)))
     s.block(x - 11, 22, 66, y, STONE)
     s.arch(x, y, 9, 15)
@@ -200,8 +200,8 @@ def paint(s):
     s.depth(0.03)
     s.trees(262, 330, 8, 13, 0, seed=6, gap=9)
     s.trees(414, 580, 8, 13, 0, seed=7, gap=10)
-    s.rect(0, -7, 1000, 8, s.mat((150, 128, 112)))
-    s.rect(0, 0.6, 1000, 1, s.mat((206, 192, 172)))
+    s.rect(0, -7, 1000, 8, s.land((150, 128, 112)))
+    s.rect(0, 0.6, 1000, 1, s.land((206, 192, 172)))
     for x in range(4, 730, 14): s.rect(x, -7, 1, 7, s.mat((112, 94, 86)))
     for x in range(12, 730, 28): s.lamp(x, 8, 0.6, 0.6)
     gantry(s, 760, 1, 1.0)

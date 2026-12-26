@@ -113,7 +113,7 @@ def paint(s):
     while y < -s.bottom:
         s.line([(0, -y), (1000, -y)], 0.25 + y / 260, joint)
         y *= 1.42
-    s.poly([(546, 0), (574, 0), (574 - 0.235 * s.bottom, s.bottom), (546 + 0.235 * s.bottom, s.bottom)], s.mat((196, 160, 132)))   # the way to the portal
+    s.poly([(546, 0), (574, 0), (574 - 0.235 * s.bottom, s.bottom), (546 + 0.235 * s.bottom, s.bottom)], s.land((196, 160, 132)))   # the way to the portal
     for x, k, c in ((383, 1.25, (196, 70, 62)), (419, 0.85, (62, 118, 146)), (662, 0.8, (222, 150, 62)),
                     (688, 1.05, (92, 138, 88)), (724, 1.4, (176, 72, 96)), (842, 1.0, (62, 118, 146))):
         stall(s, x, -2, k, c)

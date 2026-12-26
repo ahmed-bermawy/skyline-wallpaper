@@ -126,8 +126,8 @@ def paint(s):
     mosque(s, 330)
     s.floodlight(0)
     s.depth(0.02)
-    s.rect(0, -6, 1000, 6, s.mat((224, 208, 180)))
-    s.rect(0, -0.6, 1000, 0.9, s.mat((244, 236, 220)))
+    s.rect(0, -6, 1000, 6, s.land((224, 208, 180)))
+    s.rect(0, -0.6, 1000, 0.9, s.land((244, 236, 220)))
     for i, x in enumerate((14, 40, 66, 92, 560, 584, 610, 640, 764, 780, 916, 940, 964, 986)):
         s.date_palm(x, 19 + i * 5 % 8, -2)
     s.floodlight(0.4)
